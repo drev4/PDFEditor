@@ -666,7 +666,7 @@ function scheduleSave() {
 
       toast.add({
         severity: 'error',
-        summary: 'Error al guardar',
+        summary: 'Could not save',
         detail: 'No se pudo guardar el campo. Intenta de nuevo.',
         life: 3000
       })

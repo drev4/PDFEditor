@@ -4,11 +4,11 @@
     <div class="editor-header sticky top-0 bg-surface px-4 py-3 border-b border-line">
       <div class="flex items-center gap-3">
         <div class="w-7 h-7 bg-surface-sunken rounded-input flex items-center justify-center">
-          <i class="pi pi-sliders-h text-white text-section"></i>
+          <i class="pi pi-sliders-h text-muted text-section"></i>
         </div>
         <div>
-          <h3 class="text-section font-bold text-white">Editor Tools</h3>
-          <p class="text-meta text-accent">Customize your PDF</p>
+          <h3 class="text-section text-ink">Editor Tools</h3>
+          <p class="text-meta text-muted">Customize your PDF</p>
         </div>
       </div>
     </div>
@@ -83,7 +83,7 @@
       <div class="tool-card">
         <div class="tool-header">
           <div class="tool-icon bg-accent-soft">
-            <i class="pi pi-font text-accent"></i>
+            <i class="pi pi-pencil text-accent"></i>
           </div>
           <h4 class="tool-title">Add Text</h4>
         </div>

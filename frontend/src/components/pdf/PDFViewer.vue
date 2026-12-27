@@ -430,6 +430,20 @@ onMounted(() => {
   }
 })
 
+// The canvas is behind a `v-else` on the active document, so when the viewer
+// mounts first — the public form does — there is nothing to observe in
+// `onMounted`. Without this the overlay kept a display scale of 1 and every
+// field sat off the page on any screen narrower than the document.
+watch(canvasRef, (canvas, previous) => {
+  if (previous) canvasObserver?.unobserve(previous)
+  if (canvas) canvasObserver?.observe(canvas)
+}, { flush: 'post' })
+
+const loadAndMeasure = async () => {
+  await loadPDF()
+  measureCanvas()
+}
+
 onBeforeUnmount(() => {
   canvasObserver?.disconnect()
   canvasObserver = null
@@ -455,7 +469,7 @@ const renderPageWithOverlays = async () => {
 // Watchers
 watch(() => documentStore.activeDocument?.id, async (newId, oldId) => {
   if (newId !== oldId && newId) {
-    await loadPDF()
+    await loadAndMeasure()
 
     // SIEMPRE intentar cargar campos del PDF cuando cambia el documento
     // SOLO si NO hay un formulario actual (para no sobrescribir campos de BD)
@@ -482,7 +496,7 @@ watch([currentPage, scale, rotation], async () => {
 
 // Watch for PDF reload trigger (when PDF is edited)
 watch(() => documentStore.pdfReloadTrigger, async () => {
-  await loadPDF()
+  await loadAndMeasure()
 })
 
 // Watch for search query changes
@@ -532,7 +546,7 @@ defineExpose({
 
 // Lifecycle hooks
 onMounted(async () => {
-  await loadPDF()
+  await loadAndMeasure()
 
   // Si ya hay un documento activo al montar, cargar sus campos
   // SOLO si NO hay un formulario actual

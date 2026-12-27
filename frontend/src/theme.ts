@@ -52,8 +52,60 @@ const surfaceRamp = {
   950: '#101218',
 }
 
+// Aura's `severity` props read these primitives directly, so until they were
+// replaced every success, info, warn and danger button, toast and message came
+// out in stock Tailwind colours. 50 and 500 are the canvas's `soft` and base
+// status values (tailwind.config.cjs); the rest are interpolated.
+const publishedRamp = {
+  50: '#e8f4ee',
+  100: '#d3e9de',
+  200: '#a9d3be',
+  300: '#78b699',
+  400: '#3f9272',
+  500: '#12704f',
+  600: '#0f5f43',
+  700: '#0c4e37',
+  800: '#0a3e2c',
+  900: '#072e21',
+  950: '#041c14',
+}
+
+const limitRamp = {
+  50: '#fbf2e0',
+  100: '#f5e5c4',
+  200: '#e8cb91',
+  300: '#d0a657',
+  400: '#ad7f2b',
+  500: '#8a5c0a',
+  600: '#754e08',
+  700: '#604007',
+  800: '#4c3305',
+  900: '#382604',
+  950: '#221702',
+}
+
+const dangerRamp = {
+  50: '#f7ecec',
+  100: '#efd6d7',
+  200: '#e0adb0',
+  300: '#cf8084',
+  400: '#c05359',
+  500: '#b02a30',
+  600: '#962429',
+  700: '#7b1d22',
+  800: '#61171a',
+  900: '#471113',
+  950: '#2b0a0c',
+}
+
 export const VuePDFPreset = definePreset(Aura, {
   primitive: {
+    green: publishedRamp,
+    sky: accentRamp,
+    blue: accentRamp,
+    orange: limitRamp,
+    yellow: limitRamp,
+    red: dangerRamp,
     borderRadius: {
       none: '0',
       xs: '3px',

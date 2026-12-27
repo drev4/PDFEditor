@@ -63,6 +63,26 @@ export async function loginUser(page: Page, user: TestUser): Promise<void> {
   await page.waitForURL(/\/dashboard/)
 }
 
+/**
+ * Headers carrying a token minted now.
+ *
+ * This suite runs with 3-second access tokens, and an `APIRequestContext` does
+ * not refresh the way the SPA does — so the token `createPublishedForm` returned
+ * is usually dead by the time a test has driven the page. Ask for one right
+ * before each API call instead of keeping it.
+ */
+export async function freshAuthHeaders(
+  request: APIRequestContext,
+  user: TestUser
+): Promise<{ Authorization: string }> {
+  const loggedIn = await request.post(`${API_URL}/auth/login`, {
+    data: { email: user.email, password: user.password }
+  })
+  expect(loggedIn.ok(), `login failed: ${await loggedIn.text()}`).toBeTruthy()
+  const { token } = await loggedIn.json()
+  return { Authorization: `Bearer ${token}` }
+}
+
 export interface SeededForm {
   author: TestUser
   token: string

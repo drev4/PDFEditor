@@ -104,6 +104,10 @@ export function usePDFRendering() {
       const renderContext = {
         canvasContext: offscreenContext,
         viewport: viewport,
+        // The form fields are drawn by our own overlay. Left on the canvas too,
+        // each one showed twice: a box, and a dropdown's first option printed
+        // underneath the control.
+        annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS,
         enableWebGL: true // Try to enable WebGL for faster rendering if available
       }
 
