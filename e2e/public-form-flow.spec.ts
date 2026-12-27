@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { API_URL, createPublishedForm, type SeededForm } from './helpers';
+import { API_URL, createPublishedForm, freshAuthHeaders, type SeededForm } from './helpers';
 
 // This suite used to point at a hardcoded shareId ('53SGWRKS0N8E') that existed
 // on nobody's machine, so both tests failed everywhere. Each test now creates
@@ -48,13 +48,35 @@ test.describe('Public Form Submission', () => {
         await expect(page.locator('text=Response Submitted')).toBeVisible();
     });
 
+    // The page is drawn shrunk to fit a phone, and the fields have to shrink with
+    // it. They did not: the viewer never measured a canvas that appeared after it
+    // mounted, so every field kept its desktop size and position.
+    test('lines the fields up with the document on a phone', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(`/form/${form.shareId}`);
+        await expect(page.locator('.public-field-item').first()).toBeVisible({ timeout: 30000 });
+
+        // The fixture stores the field at x 50, y 50, 200 wide, in canvas pixels
+        // at the default zoom — so on screen each is that times the shrink.
+        await expect.poll(() => page.evaluate(() => {
+            const canvas = document.querySelector<HTMLCanvasElement>('.pdf-canvas-wrapper canvas.bg-white')!;
+            const box = canvas.getBoundingClientRect();
+            const field = document.querySelector('.public-field-item')!.getBoundingClientRect();
+            const shrink = box.width / canvas.width;
+            return shrink < 0.9 && Math.max(
+                Math.abs(field.x - box.x - 50 * shrink),
+                Math.abs(field.y - box.y - 50 * shrink),
+                Math.abs(field.width - 200 * shrink)
+            ) < 1.5;
+        })).toBe(true);
+    });
+
     // features/0054, end to end: the author turns the setting on, the notice
     // says so, confirming is blocked until a name is typed, and the stored
     // response carries the normalised name.
     test('asks for a declared name when the form requires one', async ({ page, request }) => {
-        const headers = { Authorization: `Bearer ${form.token}` };
         const updated = await request.put(`${API_URL}/forms/${form.formId}`, {
-            headers,
+            headers: await freshAuthHeaders(request, form.author),
             data: { asksRespondentName: true }
         });
         expect(updated.ok(), `update failed: ${await updated.text()}`).toBeTruthy();
@@ -77,7 +99,9 @@ test.describe('Public Form Submission', () => {
 
         await page.waitForURL(/\/form\/[^/]+\/confirmation/, { timeout: 30000 });
 
-        const listed = await request.get(`${API_URL}/forms/${form.formId}/responses`, { headers });
+        const listed = await request.get(`${API_URL}/forms/${form.formId}/responses`, {
+            headers: await freshAuthHeaders(request, form.author)
+        });
         const { responses } = await listed.json();
         expect(responses[0].respondentName).toBe('Ada Lovelace');
     });

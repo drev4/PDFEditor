@@ -2,7 +2,7 @@
   <div class="text-controls">
     <div class="text-controls-row">
       <div class="text-input-group">
-        <label>Texto:</label>
+        <label>Text:</label>
         <input
           type="text"
           v-model="localText"
@@ -13,7 +13,7 @@
       </div>
 
       <div class="control-group">
-        <label>Tamaño:</label>
+        <label>Size:</label>
         <input
           type="number"
           v-model.number="localFontSize"
@@ -37,16 +37,14 @@
 
     <div class="text-controls-row">
       <Button
-        label="Negrita"
-        icon="pi pi-bold"
+        label="Bold"
         @click="$emit('toggle-bold')"
         :severity="isBold ? 'info' : 'secondary'"
         size="small"
         :outlined="!isBold"
       />
       <Button
-        label="Cursiva"
-        icon="pi pi-italic"
+        label="Italic"
         @click="$emit('toggle-italic')"
         :severity="isItalic ? 'info' : 'secondary'"
         size="small"
@@ -56,7 +54,7 @@
 
     <div class="text-controls-row">
       <Button
-        label="Confirmar"
+        label="Confirm"
         icon="pi pi-check"
         @click="$emit('confirm')"
         severity="success"

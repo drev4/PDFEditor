@@ -78,7 +78,7 @@ Note that it **re-throws**. The caller still decides whether a failure is fatal 
 
 `services/api.ts` centralizes three things worth knowing: the `Authorization` header, `ApiError` construction from the response body, and a 401 handler that clears the stored token.
 
-`upload.ts` is the deliberate exception — it uses `XMLHttpRequest` rather than the shared client, because it needs upload `progress` events, which `fetch` does not expose.
+`upload.ts` is the deliberate exception — it uses `XMLHttpRequest` rather than the shared client, because it needs upload `progress` events, which `fetch` does not expose. It therefore repeats the refresh-and-retry on a `401` itself, as `api.download` does: without it, saving a document after the 15-minute access token expired failed.
 
 **A component must never call `fetch` or `api` directly.** If a view needs data, the path is view → store or composable → service.
 
@@ -166,7 +166,7 @@ Reading it is not obvious and is worth recording, because the first attempt fail
 | | |
 |---|---|
 | Palette, type scale, radii, control heights, shadows | `frontend/tailwind.config.cjs` |
-| PrimeVue component tokens | `frontend/src/theme.ts` (`VuePDFPreset`), applied in `main.ts` |
+| PrimeVue component tokens, including the ramps behind every `severity` | `frontend/src/theme.ts` (`VuePDFPreset`), applied in `main.ts` |
 | `.num`, `.col-label`, `.pill` and the base layer | `frontend/src/style.css` |
 
 `tailwind.config.cjs` **replaces** `colors`, `fontFamily` and `fontSize` rather than extending them. That is deliberate — leaving the stock ramps reachable is how a screen ends up half in `slate-500` and half in `muted` — and it has a consequence worth knowing before editing any component: **an undefined utility is dropped by Tailwind silently.** There is no build error and no warning. `npm run build` passing says nothing about whether a class name still resolves; `grep`, or a check of the generated CSS, is the only signal.
@@ -411,7 +411,7 @@ Field positions are stored **once**, in canvas pixels at the base scale with the
 1. pdf.js already renders a rotated page (`getViewport({ scale, rotation })`) and `PDFViewer.vue` **also** applied a CSS `rotate()` to the wrapper, so 90° displayed as 180°.
 2. Nothing mapped field geometry through the rotation at all.
 3. Removing that CSS binding broke the overlay in a new way. The canvas size reached it as `:canvas-width="canvasRef?.width"`, and **`canvas.width` is a plain DOM property — assigning it tells Vue nothing.** The `:style` binding on `rotation` had been forcing a re-render on every turn and hiding that. `PDFViewer.vue` now keeps a reactive `canvasSize`, and anything needing the canvas size reads it.
-4. `canvas { max-width: 100%; height: auto }` means the canvas is usually *drawn* smaller than the pixels it holds — and always is once the page is turned a quarter, because the rotated canvas is wider than the column. `canvasSize.displayScale` carries that ratio, measured with a `ResizeObserver`.
+4. `canvas { max-width: 100%; height: auto }` means the canvas is usually *drawn* smaller than the pixels it holds — and always is once the page is turned a quarter, because the rotated canvas is wider than the column. `canvasSize.displayScale` carries that ratio, measured with a `ResizeObserver`. The observer is attached by a watcher on `canvasRef`, not only in `onMounted`: on the public form the viewer mounts before the canvas exists.
 
 **The overlay applies that ratio once, to itself.** It is sized in the canvas's own pixels and given `transform: scale(displayScale)` with a top-left origin, so everything inside it is laid out in canvas pixels and nothing below needs to know the display ratio exists. The first attempt multiplied it into each field's geometry instead, which is an agreement every call site has to remember — and on a narrow window the fields drifted off the page. A click has to be divided back out (`getBoundingClientRect` reports the *visual* box), and that division lives in one place, next to the transform.
 
