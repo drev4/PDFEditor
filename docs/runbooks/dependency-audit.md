@@ -109,7 +109,9 @@ The gate had been red since the exceptions expired on 2026-12-01, and new adviso
 - **`deepmerge-ts` 8 and `effect` 3.22.6**, through `overrides` in the root `package.json`, because `@prisma/config` pins both exactly. `prisma generate` and `migrate deploy` were run against them, the latter in the migrations image. **Remove the override when Prisma is upgraded** to a version that pins fixed ones; 7.10.1 still pins `effect` 3.20.0.
 - **`zod` 4.6.7**, a major. One behaviour change would have corrupted data: zod 4 applies a `.default()` inside `.partial()`, so `PUT /fields/:id` with only a label would have reset `required` and `order`. `updateFieldSchema` redeclares both without defaults and `tests/fields.spec.ts` asserts it. The `message` texts inside a `400`'s `details` changed too.
 
-The moderates left are `bullmq`, `cron-parser`, `ip-address` and `semver`, all below the threshold.
+Everything else in range was updated the same day, `re2` 1.28 included; its `engines` did not change.
+
+**npm 10 could not resolve that update** (`Cannot read properties of null (reading 'edgesOut')`). What worked was `npx npm@11 install --package-lock-only` followed by **`npx npm@11 dedupe --package-lock-only`**, then the usual `npm ci`. Without the dedupe the lockfile held two copies of Vue, which renders every `ref` in a template as an object. After any lockfile change made this way, check that `npm ls vue` prints one version.
 
 ## When Dependabot opens a pull request
 
