@@ -47,8 +47,6 @@ updates:
     # rather than left open because they fill the limit above, and then the
     # ordinary updates never get a pull request at all.
     ignore:
-      - dependency-name: primevue
-        update-types: ['version-update:semver-major']
       - dependency-name: pinia
         update-types: ['version-update:semver-major']
       - dependency-name: '@pinia/testing'

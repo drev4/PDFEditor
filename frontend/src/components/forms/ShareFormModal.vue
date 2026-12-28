@@ -23,7 +23,7 @@
             </p>
           </div>
         </div>
-        <InputSwitch
+        <ToggleSwitch
           v-model="isPublished"
           @change="handleTogglePublish"
           :disabled="isTogglingStatus"
@@ -52,7 +52,7 @@
             {{ metadataError }}
           </p>
         </div>
-        <InputSwitch
+        <ToggleSwitch
           v-model="collectsMetadata"
           :disabled="isTogglingMetadata"
           data-testid="collects-metadata-switch"
@@ -78,7 +78,7 @@
             {{ nameSettingError }}
           </p>
         </div>
-        <InputSwitch
+        <ToggleSwitch
           v-model="asksName"
           :disabled="isTogglingName"
           data-testid="asks-name-switch"
@@ -156,7 +156,7 @@ import { useToast } from 'primevue/usetoast'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
-import InputSwitch from 'primevue/inputswitch'
+import ToggleSwitch from 'primevue/toggleswitch'
 import { formsService, type Form } from '@/services/forms'
 
 interface Props {

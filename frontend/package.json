@@ -21,13 +21,13 @@
     "pinia": "^3.0.3",
     "pinia-plugin-persistedstate": "^4.5.0",
     "primeicons": "^7.0.0",
-    "primevue": "^4.4.1",
+    "primevue": "^5.0.6",
     "vue": "^3.5.48",
     "vue-router": "^4.6.5"
   },
   "devDependencies": {
     "@pinia/testing": "^1.0.3",
-    "@primevue/themes": "^4.4.1",
+    "@primeuix/themes": "^3.1.1",
     "@testing-library/user-event": "^14.6.15",
     "@testing-library/vue": "^8.1.0",
     "@types/node": "^24.19.5",
