@@ -86,7 +86,24 @@ export function initErrorTracking(app: App, router: Router): void {
       // put there.
       defaultIntegrations: false,
       integrations: [],
-      sendDefaultPii: false,
+      // Off explicitly, because since version 11 the SDK collects all of this
+      // by default. `userInfo` is the one `beforeSend` cannot catch: it asks
+      // Sentry's server to record the visitor's IP address. `satisfies` makes
+      // the build fail when an update adds a category.
+      dataCollection: {
+        userInfo: false,
+        cookies: false,
+        httpHeaders: { request: false, response: false },
+        httpBodies: [],
+        urlQueryParams: false,
+        graphQL: { document: false, variables: false },
+        genAI: { inputs: false, outputs: false },
+        mcp: { inputs: false, outputs: false },
+        databaseQueryData: false,
+        queues: false,
+        stackFrameVariables: false,
+        frameContextLines: 0
+      } satisfies Sentry.ExhaustiveDataCollection,
       environment: import.meta.env.MODE,
       // The backstop, not the mechanism — the same relationship `redact` has
       // to what the backend logger sends.
