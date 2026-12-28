@@ -78,7 +78,7 @@ Note that it **re-throws**. The caller still decides whether a failure is fatal 
 
 `services/api.ts` centralizes three things worth knowing: the `Authorization` header, `ApiError` construction from the response body, and a 401 handler that clears the stored token.
 
-`upload.ts` is the deliberate exception — it uses `XMLHttpRequest` rather than the shared client, because it needs upload `progress` events, which `fetch` does not expose.
+`upload.ts` is the deliberate exception — it uses `XMLHttpRequest` rather than the shared client, because it needs upload `progress` events, which `fetch` does not expose. It therefore repeats the refresh-and-retry on a `401` itself, as `api.download` does: without it, saving a document after the 15-minute access token expired failed.
 
 **A component must never call `fetch` or `api` directly.** If a view needs data, the path is view → store or composable → service.
 
@@ -123,11 +123,11 @@ The rule that follows: **anything that builds a payload from `fields` must decid
 
 There is a third case now, and it is the one that bites: **an id whose row no longer exists must never be sent either.** The bulk save rejects the entire payload over one unknown id, so a field put back into `fields` by an undo carries a **freshly minted local id** rather than the id of the row the server just deleted — see the undo stack in §8. `createLocalFieldId()` is exported for exactly that, so there is one place ids are minted.
 
-The endpoint answers with `archived: string[]` — fields the user deleted that the server kept because they hold responses. The store parks them in `archivedFieldIds` and `FormSavePanel.vue` shows them as a non-blocking toast, then clears them. A response the frontend receives and silently ignores is how the previous attempt at this fix confused everyone: fields reappeared in the editor with no explanation.
+The endpoint answers with `archived: string[]` — fields the user deleted that the server kept because they hold responses. The store parks them in `archivedFieldIds` and `useEditorSave.ts` shows them as a non-blocking toast, then clears them. A response the frontend receives and silently ignores is how the previous attempt at this fix confused everyone: fields reappeared in the editor with no explanation.
 
 That toast used to be the **only** signal, which meant an archived field was visible for eight seconds and then in no screen at all. Since [`features/0045`](../../features/0045-archived-fields-are-visible-and-restorable.md) it is the transient half of two: `archivedFieldIds` stays the one-shot "this just happened", and `archivedFields` is the standing list `EditorRail.vue` renders under **Archived**, loaded from `GET /forms/:formId/fields/archived` and re-read only after a save or delete that actually archived something. The responses table marks those columns too, reading the `deletedAt` that endpoint had been returning and the client had been discarding.
 
-**The one rule that is not obvious:** `restoreArchivedField` pushes the restored row into `fields`, and that is not bookkeeping. The bulk save computes removals as *a live field whose id is absent from the payload*, so a restore that only refreshes the sidebar is undone by the next `Save all` — silently. It also deliberately does **not** `markDirty`: the restore already reached the server, and claiming unsaved work would make the leave-the-editor prompt lie.
+**The one rule that is not obvious:** `restoreArchivedField` pushes the restored row into `fields`, and that is not bookkeeping. The bulk save computes removals as *a live field whose id is absent from the payload*, so a restore that only refreshes the sidebar is undone by the next `Save` — silently. It also deliberately does **not** `markDirty`: the restore already reached the server, and claiming unsaved work would make the leave-the-editor prompt lie.
 
 ## 6. Persistence is decided per store, explicitly
 
@@ -166,7 +166,7 @@ Reading it is not obvious and is worth recording, because the first attempt fail
 | | |
 |---|---|
 | Palette, type scale, radii, control heights, shadows | `frontend/tailwind.config.cjs` |
-| PrimeVue component tokens | `frontend/src/theme.ts` (`VuePDFPreset`), applied in `main.ts` |
+| PrimeVue component tokens, including the ramps behind every `severity` | `frontend/src/theme.ts` (`VuePDFPreset`), applied in `main.ts` |
 | `.num`, `.col-label`, `.pill` and the base layer | `frontend/src/style.css` |
 
 `tailwind.config.cjs` **replaces** `colors`, `fontFamily` and `fontSize` rather than extending them. That is deliberate — leaving the stock ramps reachable is how a screen ends up half in `slate-500` and half in `muted` — and it has a consequence worth knowing before editing any component: **an undefined utility is dropped by Tailwind silently.** There is no build error and no warning. `npm run build` passing says nothing about whether a class name still resolves; `grep`, or a check of the generated CSS, is the only signal.
@@ -198,7 +198,22 @@ Instrument Sans and JetBrains Mono come from `@fontsource/*` and are bundled as 
 
 `AppShell.vue` is the 232px sidebar and is where the four nav destinations live. The **editor has no app sidebar**, as the `Editor` artboard draws it: one document, and the chrome gets out of the way. Its left rail is **one fixed rail** — the field types, then the page thumbnails, as the `Editor` artboard draws it (`components/editor/EditorRail.vue`). It replaced a tabbed rail (Documents / Forms / Pages), and it has no disclosure of its own; it collapses into a drawer only below `lg`, where it cannot sit beside the document.
 
-The floating toolbar keeps the field types too. Both read and write the same `fieldTypeToAdd` in the store, so arming a type in one lights it up in the other and cancelling in either cancels once — which is what makes two entry points defensible rather than two sources of truth.
+**The editor is three zones and nothing floats over the page** ([`features/0055`](../../features/0055-editor-layout.md)): the rail, the canvas with one toolbar above it, and one 288px panel about the selected field. It had grown a fourth and a fifth — a 380px "Editor Tools" column and a floating toolbar — that offered text, image, search, download and the field types a second time, and left the page about 540px of a 1440px window. Each control has exactly one home now:
+
+| | |
+|---|---|
+| `editor/EditorTopBar.vue` | Title (renames on blur), status, saved state, Download, Save, Publish/Share. Only one of Save and Publish is accented: Save while there is something to lose |
+| `toolbars/EditorTools.vue` | Select, text, image, search, undo, grid and snap. Rendered in the `tools` slot of `PDFToolbar.vue`, which the public form shares and leaves empty |
+| `editor/EditorRail.vue` | Field types, archived fields, pages, and adding or deleting a page |
+| `form-fields/FieldPropertiesPanel.vue` | The selected field, the selected set, or the list of fields. Below `lg` it is a bottom sheet shown only while something is selected |
+
+`composables/useEditorSave.ts` is the only answer to *is there anything to save?* and the only Save. It looks the open form up **by id**, because `formsStore.currentForm` is null after the first field creates the form and stale after a session is closed.
+
+**A save is merged, never swapped in.** The author keeps working while the request is out, so `saveAllFields` compares the list with what it sent: a field unchanged since takes the server's row, a changed one keeps the change and learns its id, and the form stays dirty. Code that holds a field id across an `await` must go through `resolveFieldId`, because a save renames local fields.
+
+**The zoom multiplies the size at which the page fits its column.** The canvas's `max-width` is `100cqw × zoom / BASE_SCALE`; a plain `100%` made "zoom in" change the number and nothing else in any column narrower than the page. Everything drawn over the canvas — fields, text layer, text and image previews — is laid out in canvas pixels and scaled by the one `displayScale`.
+
+**A field shows its type tag only when hovered or selected**, which departs from the artboard on purpose: printed labels usually sit directly above their field, where the tag goes, so showing every tag hid the document.
 
 The editor's menu button opens the **application's** navigation, not the rail: from inside a form there was otherwise no way to reach anything else without going through the back link. Both it and the dashboard sidebar read `composables/useAppNav.ts`, because a navigation that disagrees with itself depending on where it was opened is worse than one that is merely incomplete.
 
@@ -294,22 +309,22 @@ Four things about it are load-bearing:
 
 - **`AppShell.vue` is the only fetcher.** It wraps every signed-in screen, so the plan is loaded once there and every other screen reads the store. A failure is swallowed and the card simply does not draw — an error toast about the plan, on a screen someone opened to do something else, is noise they cannot act on.
 - **Nothing renders a placeholder number.** The card draws only when `plan` is set, and `responsesFraction` is `null` rather than `0` when the limit is unlimited. This is the same rule `NotBuiltYet.vue` exists for, and it matters more here: an invented usage figure is the number someone checks before deciding whether they can publish.
-- **A `402` is caught by status, never by message.** `useAsyncAction` rethrows, so `FormsManagementView.vue` catches `ApiError` and branches on `error.status === 402` into the `LimitReached` dialog. Parsing the sentence would couple the screen to backend copy. The other two publish call sites — `FormsList.vue` and `FormSavePanel.vue` (the editor) — do not have the dialog; they show the server's own sentence as a **warning**, not an error, because nothing failed and nothing was lost.
+- **A `402` is caught by status, never by message.** `useAsyncAction` rethrows, so `FormsManagementView.vue` catches `ApiError` and branches on `error.status === 402` into the `LimitReached` dialog. Parsing the sentence would couple the screen to backend copy. The other two publish call sites — `FormsList.vue` and `EditorTopBar.vue` (the editor) — do not have the dialog; they show the server's own sentence as a **warning**, not an error, because nothing failed and nothing was lost.
 - **Publishing and unpublishing call `planStore.refresh()`.** Both move a number the sidebar shows, and a card showing yesterday's usage is worse than no card. `refresh` skips the loading flag and swallows failures, because it runs after an action that already succeeded.
 
 ### Editor edits are held, then saved explicitly
 
 The editor's tools modify the PDF in the browser with pdf-lib and write the result to `documentStore.activeDocument.arrayBuffer`. Nothing sent it anywhere, so **every text and image edit was lost on reload** while the UI showed it as applied.
 
-They are now held deliberately, not accidentally. `documentStore.hasUnsavedEdits` records that there is something to commit; `useFormManagement().persistEditedDocument()` commits it, from **`Save all` in the editor panel and nowhere else**. The first attempt at this uploaded on every placement, which is worse than it sounds: it makes a stray click a fact on the server and leaves someone who is experimenting with no way back.
+They are now held deliberately, not accidentally. `documentStore.hasUnsavedEdits` records that there is something to commit; `useFormManagement().persistEditedDocument()` commits it, from **`Save` in the editor's top bar and nowhere else**. The first attempt at this uploaded on every placement, which is worse than it sounds: it makes a stray click a fact on the server and leaves someone who is experimenting with no way back.
 
-**Field geometry works the same way**, and did not used to. Placing, moving or resizing a field wrote to the server on mouseup (`formFieldsStore.saveField`), so one screen had two save models and the user could not know what was stored without remembering which tool they had used. `formFieldsStore.hasUnsavedChanges` is the field-side flag; `Save all` clears it through `saveAllFields`. The editor's warning and its button read both flags as one.
+**Field geometry works the same way**, and did not used to. Placing, moving or resizing a field wrote to the server on mouseup (`formFieldsStore.saveField`), so one screen had two save models and the user could not know what was stored without remembering which tool they had used. `formFieldsStore.hasUnsavedChanges` is the field-side flag; `Save` clears it through `saveAllFields`. The editor's warning and its button read both flags as one.
 
 ### Undo is one stack, and it covers the fields too
 
 Undo used to mean the document only. `editorStore.undoLastEdit` popped an `EditAction` and returned a snapshot, so a text or an image could be taken back — and **moving, resizing, placing or deleting a field could not be undone by anything**. In an editor where every field is placed by dragging, that is the first key a user reaches for.
 
-There is now **one ordered stack** in `editor.store.ts` ([`features/0047`](../../features/0047-undo-covers-field-edits.md)). A `document` entry owns bytes in `snapshots.store.ts` by id; a `fields` entry owns a copy of the field list. `composables/useEditorUndo.ts` is the only place that knows what applying an undo means, and both controls — the button in `PDFEditor.vue` and `Ctrl/Cmd+Z` in `EditorView.vue` — go through it. Two stacks was the obvious alternative and it is wrong: there is one Undo, and with two stacks the same control does different things depending on state the user cannot see.
+There is now **one ordered stack** in `editor.store.ts` ([`features/0047`](../../features/0047-undo-covers-field-edits.md)). A `document` entry owns bytes in `snapshots.store.ts` by id; a `fields` entry owns a copy of the field list. `composables/useEditorUndo.ts` is the only place that knows what applying an undo means, and both controls — the button in `EditorTools.vue` and `Ctrl/Cmd+Z` in `EditorView.vue` — go through it. Two stacks was the obvious alternative and it is wrong: there is one Undo, and with two stacks the same control does different things depending on state the user cannot see.
 
 Five things about it are easy to get wrong, and four of them are silent.
 
@@ -319,7 +334,7 @@ Five things about it are easy to get wrong, and four of them are silent.
 
 **A snapshot is addressed by id, never by "the newest for this document".** `getLatestSnapshot` is gone. It is what made undo one level deep — `undoLastEdit` popped its own history and left the snapshot in place, so the second press returned the same bytes as the first and looked like a broken button. Eviction removes an entry and its bytes together, so nothing can outlive what it needs.
 
-**A deleted field must not come back with the id it had.** This is the sharp one, because it fails far from where it is caused. `POST /forms/:formId/fields/bulk` rejects the **whole** payload over an id that is not a live field of the form, so one dead id anywhere on the stack breaks every later `Save all` of that form — not just that field — until the page is reloaded. What is allowed depends on what the server actually did, which is why `FieldPropertiesPanel.vue` reads the answer rather than guessing:
+**A deleted field must not come back with the id it had.** This is the sharp one, because it fails far from where it is caused. `POST /forms/:formId/fields/bulk` rejects the **whole** payload over an id that is not a live field of the form, so one dead id anywhere on the stack breaks every later `Save` of that form — not just that field — until the page is reloaded. What is allowed depends on what the server actually did, which is why `FieldPropertiesPanel.vue` reads the answer rather than guessing:
 
 | The server | Undo | Because |
 |---|---|---|
@@ -343,7 +358,7 @@ Placing thirty aligned checkboxes — the form this product exists for — used 
 
 `Shift`/`Ctrl`/`Cmd`-click on a field toggles it in and out, and there is a **marquee** ([`features/0050`](../../features/0050-marquee-selection-and-multi-field-delete.md)) — but it is a **mode**, and that is the whole design of it rather than an implementation detail.
 
-The fields overlay is `pointer-events: none` at `z-index: 8`, directly above `.text-layer` at `z-index: 7`, which owns the PDF's selectable text and everything `usePDFSearch` highlights. An overlay that took `mousedown` on empty page area would take both away from the whole canvas, permanently, for everybody who never draws a band. So the overlay takes the pointer **only while the `select` tool in `DrawingToolbar.vue` is armed** (`formFieldsStore.isSelectMode`, the `.select-mode` class), the same way it already did for placing a field, and `Escape` gives it back. `FormFieldsOverlay.spec.ts` asserts the default state, because that is the assertion that fails the day somebody simplifies the mode away.
+The fields overlay is `pointer-events: none` at `z-index: 8`, directly above `.text-layer` at `z-index: 7`, which owns the PDF's selectable text and everything `usePDFSearch` highlights. An overlay that took `mousedown` on empty page area would take both away from the whole canvas, permanently, for everybody who never draws a band. So the overlay takes the pointer **only while the `select` tool in `EditorTools.vue` is armed** (`formFieldsStore.isSelectMode`, the `.select-mode` class), the same way it already did for placing a field, and `Escape` gives it back. `FormFieldsOverlay.spec.ts` asserts the default state, because that is the assertion that fails the day somebody simplifies the mode away.
 
 Three consequences worth carrying: the band is normalised and hit-tests by **intersection** (`bandBetween` and `idsWithinBand` in `utils/fieldGeometry.ts` — a band drawn down the middle of a column of checkboxes contains none of them and must catch them all); it works in **overlay pixels**, dividing the pointer by `displayScale` and reading the fields through the same `rotateFieldRect` that draws them, which is what makes it work unchanged on a turned page; and a band that catches nothing **clears** the selection, because it is the same gesture as clicking empty page. For the same layering reason as the mode, clearing by clicking the page is bound on the canvas **wrapper** in `PDFViewer.vue` — a listener there takes nothing from the layers underneath, and a field stops its own click.
 
@@ -353,7 +368,7 @@ Three things about the set operations are worth knowing before changing them.
 
 **A burst of arrow keys is one undo entry, and that is a data-loss guard rather than a nicety.** The stack is capped at ten and evicts from the front, freeing the bytes of any `document` entry it drops — so one entry per keypress would not merely fill the stack, it would destroy every document snapshot the session holds and make the text and image edits behind them unundoable, silently. `useFieldKeyboard.ts` opens a step on the first press and closes it after a pause (`BURST_IDLE_MS`) or a change of selection. Note that it closes on a **pause, not on `keyup`**: ten taps in a row are one act of nudging and would evict the history just as effectively as key repeat. `Ctrl/Cmd+D` duplicates, `Escape` clears the selection, and the arrow keys are exempt inside an `input`, a `textarea` or a `contenteditable` — the same three checks the `Ctrl+Z` handler makes, because the caret owns those keys while somebody is renaming a field.
 
-**Snap to grid works on a field now, and the step is not the one it looks like** ([`features/0051`](../../features/0051-snap-to-grid-for-fields.md)). The toggle in `PDFEditor.vue` had existed for a long time and did nothing to a field: the magnet lived in `useDragAndDrop.ts`, which `FormFieldItem.vue` has never used — it has its own drag and resize. The arithmetic is now one pure function, `snapToStep` in `utils/fieldGeometry.ts`, and **the two callers pass different steps**, which is the thing to keep straight:
+**Snap to grid works on a field now, and the step is not the one it looks like** ([`features/0051`](../../features/0051-snap-to-grid-for-fields.md)). The toggle (now in `EditorTools.vue`) had existed for a long time and did nothing to a field: the magnet lived in `useDragAndDrop.ts`, which `FormFieldItem.vue` has never used — it has its own drag and resize. The arithmetic is now one pure function, `snapToStep` in `utils/fieldGeometry.ts`, and **the two callers pass different steps**, which is the thing to keep straight:
 
 | Caller | What it moves | Space | Step |
 |---|---|---|---|
@@ -376,7 +391,7 @@ The multi-selection panel deliberately carries **no per-field inputs**. A name t
 
 Because the edits are held, three things have to exist together and are easy to drop one of:
 
-- `Save all` saves the fields **first**, then the document bytes. The field save embeds the AcroForm into the PDF on the server; uploading the browser's copy afterwards is the only order that does not overwrite it.
+- `Save` saves the fields **first**, then the document bytes. The field save embeds the AcroForm into the PDF on the server; uploading the browser's copy afterwards is the only order that does not overwrite it.
 - The editor says the edits are unsaved, next to the button that saves them.
 - `EditorView.vue` guards both exits — `beforeunload` for closing the tab, `onBeforeRouteLeave` for **every** in-app navigation, whichever control started it.
 
@@ -411,7 +426,7 @@ Field positions are stored **once**, in canvas pixels at the base scale with the
 1. pdf.js already renders a rotated page (`getViewport({ scale, rotation })`) and `PDFViewer.vue` **also** applied a CSS `rotate()` to the wrapper, so 90° displayed as 180°.
 2. Nothing mapped field geometry through the rotation at all.
 3. Removing that CSS binding broke the overlay in a new way. The canvas size reached it as `:canvas-width="canvasRef?.width"`, and **`canvas.width` is a plain DOM property — assigning it tells Vue nothing.** The `:style` binding on `rotation` had been forcing a re-render on every turn and hiding that. `PDFViewer.vue` now keeps a reactive `canvasSize`, and anything needing the canvas size reads it.
-4. `canvas { max-width: 100%; height: auto }` means the canvas is usually *drawn* smaller than the pixels it holds — and always is once the page is turned a quarter, because the rotated canvas is wider than the column. `canvasSize.displayScale` carries that ratio, measured with a `ResizeObserver`.
+4. `canvas { max-width: 100%; height: auto }` means the canvas is usually *drawn* smaller than the pixels it holds — and always is once the page is turned a quarter, because the rotated canvas is wider than the column. `canvasSize.displayScale` carries that ratio, measured with a `ResizeObserver`. The observer is attached by a watcher on `canvasRef`, not only in `onMounted`: on the public form the viewer mounts before the canvas exists.
 
 **The overlay applies that ratio once, to itself.** It is sized in the canvas's own pixels and given `transform: scale(displayScale)` with a top-left origin, so everything inside it is laid out in canvas pixels and nothing below needs to know the display ratio exists. The first attempt multiplied it into each field's geometry instead, which is an agreement every call site has to remember — and on a narrow window the fields drifted off the page. A click has to be divided back out (`getBoundingClientRect` reports the *visual* box), and that division lives in one place, next to the transform.
 
@@ -435,5 +450,5 @@ The **landing page** is designed and unbuilt, and is a [parallel track](./10-saa
 2. **A field-scale contract with the backend.** See section 4 — the highest-risk implicit coupling in the repo.
 3. **Shared types generated from the backend Zod schemas**, so `CreateFieldData` cannot drift from the server's validator.
 4. **i18n.** The UI is English except for a handful of Spanish placeholders (`"Escribe aquí..."`, `"Buscar en el documento..."`). That is drift, not a decision. Fix it with an i18n layer rather than string-by-string, because it will need one anyway.
-5. **VueUse** for the hand-rolled `useDragAndDrop`, `useGridOverlay` and `useToolbarDrag`. Evaluate individually — some of these encode editor-specific behaviour that a generic helper will not cover.
+5. **VueUse** for the hand-rolled `useDragAndDrop` and `useGridOverlay`. Evaluate individually — some of these encode editor-specific behaviour that a generic helper will not cover.
 6. ~~**Error reporting from the browser.**~~ **Built** ([`features/0034`](../../features/0034-error-tracking-on-api-and-spa.md)). `services/error-tracking.ts` is the only module importing the SDK; `main.ts` wires `app.config.errorHandler` plus `unhandledrejection` and `error` listeners, because Vue's handler sees only what throws inside a component. Two things about it that shape frontend work rather than operations. **`ApiError` now carries `requestId`**, read from the `X-Request-Id` response header, so a browser report names the server request that failed — attach it when reporting from a new call site. And **nothing is reported from a route whose `meta.public` is true**, so an error on the public form or the invitation page still goes nowhere; that is a privacy decision, not an oversight, and it is filed in [`docs/BACKLOG.md`](../BACKLOG.md).

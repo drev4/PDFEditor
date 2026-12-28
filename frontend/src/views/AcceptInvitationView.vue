@@ -1,37 +1,61 @@
 <template>
-  <div class="accept-view">
-    <h1>Join the team</h1>
+  <AuthLayout>
+    <h2 class="text-title text-ink mb-2">Join the team</h2>
 
-    <p v-if="error" class="error" role="alert" data-testid="accept-error">{{ error }}</p>
+    <Message v-if="error" severity="error" :closable="false" role="alert" data-testid="accept-error">
+      {{ error }}
+    </Message>
 
-    <form v-if="!done" data-testid="accept-form" @submit.prevent="submit">
-      <p class="explain">
+    <form v-if="!done" class="space-y-6" data-testid="accept-form" @submit.prevent="submit">
+      <p class="text-body text-muted">
         You have been invited to an organization. Set a password to create your account, or
         <router-link to="/login">sign in</router-link> if you already have one.
       </p>
 
-      <label>
-        Your name (optional)
-        <input v-model="name" type="text" data-testid="accept-name" />
-      </label>
+      <div class="space-y-2">
+        <label for="accept-name" class="block text-body font-medium text-ink">
+          Your name <span class="text-faint">(optional)</span>
+        </label>
+        <InputText id="accept-name" v-model="name" class="w-full" autocomplete="name" data-testid="accept-name" />
+      </div>
 
-      <label>
-        Password
-        <input v-model="password" type="password" minlength="6" data-testid="accept-password" />
-      </label>
+      <div class="space-y-2">
+        <label for="accept-password" class="block text-body font-medium text-ink">Password</label>
+        <InputText
+          id="accept-password"
+          v-model="password"
+          type="password"
+          minlength="6"
+          placeholder="At least 6 characters"
+          class="w-full"
+          autocomplete="new-password"
+          data-testid="accept-password"
+        />
+      </div>
 
-      <button type="submit" :disabled="loading" data-testid="accept-submit">
-        {{ loading ? 'Joining…' : 'Accept invitation' }}
-      </button>
+      <Button
+        type="submit"
+        size="large"
+        class="w-full"
+        :label="loading ? 'Joining…' : 'Accept invitation'"
+        :loading="loading"
+        data-testid="accept-submit"
+      />
     </form>
 
-    <p v-else data-testid="accept-done">You are in. Taking you to the dashboard…</p>
-  </div>
+    <p v-else class="text-body text-muted" data-testid="accept-done">
+      You are in. Taking you to the dashboard…
+    </p>
+  </AuthLayout>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
+import Message from 'primevue/message'
+import AuthLayout from '@/layouts/AuthLayout.vue'
 import { organizationService } from '@/services/organization'
 import { setAccessToken } from '@/services/api'
 import { useAuthStore } from '@/stores/auth.store'
@@ -71,14 +95,3 @@ async function submit() {
   }
 }
 </script>
-
-<style scoped>
-.accept-view { max-width: 420px; margin: 4rem auto; padding: 0 1rem; }
-.explain { color: #6a6f7b; }
-form { display: flex; flex-direction: column; gap: 1rem; margin-top: 1.5rem; }
-label { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; }
-input { padding: 0.6rem; border: 1px solid #d8dae1; border-radius: 4px; font-weight: 400; }
-button { padding: 0.7rem; border: none; border-radius: 4px; background: #3554d1; color: white; font-weight: 600; cursor: pointer; }
-button:disabled { opacity: 0.6; cursor: default; }
-.error { color: #b02a30; background: #f7ecec; padding: 0.75rem 1rem; border-radius: 6px; }
-</style>

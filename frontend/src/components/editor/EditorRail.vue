@@ -14,15 +14,16 @@
         v-for="type in fieldTypes"
         :key="type.value"
         type="button"
-        class="flex items-center gap-2.5 h-control-sm px-2.5 rounded-control border bg-surface text-body transition-colors"
+        class="flex items-center gap-2.5 h-control-sm px-2.5 rounded-control border text-body transition-colors disabled:text-disabled"
         :class="formFieldsStore.fieldTypeToAdd === type.value
           ? 'border-accent text-accent-pressed bg-accent-soft'
-          : 'border-line text-ink hover:border-line-strong'"
+          : 'border-line bg-surface text-ink enabled:hover:border-line-strong'"
+        :aria-pressed="formFieldsStore.fieldTypeToAdd === type.value"
         :data-testid="`add-field-${type.value}`"
-        :disabled="!hasDocument"
+        :disabled="!pageIsReady"
         @click="toggleFieldType(type.value)"
       >
-        <i :class="type.icon" class="text-[13px]" />
+        <FieldTypeIcon :type="type.value" :class="formFieldsStore.fieldTypeToAdd === type.value ? 'text-accent' : 'text-muted'" />
         <span>{{ type.label }}</span>
       </button>
     </div>
@@ -76,13 +77,37 @@
     <!-- Pages -->
     <div class="flex items-center justify-between px-3.5 pt-3.5 pb-2.5">
       <span class="col-label">Pages</span>
-      <span class="num text-micro text-faint">{{ pageCount }}</span>
+      <div class="flex items-center gap-0.5">
+        <template v-if="pageIsReady">
+          <button
+            type="button"
+            class="flex items-center justify-center w-6 h-6 rounded-input text-faint hover:text-ink hover:bg-surface-sunken transition-colors"
+            aria-label="Add a blank page"
+            v-tooltip.bottom="'Add a blank page'"
+            data-testid="add-page"
+            @click="addBlankPage"
+          >
+            <i class="pi pi-plus text-[11px]" />
+          </button>
+          <button
+            type="button"
+            class="flex items-center justify-center w-6 h-6 rounded-input text-faint enabled:hover:text-danger enabled:hover:bg-danger-soft disabled:text-disabled transition-colors"
+            aria-label="Delete the current page"
+            v-tooltip.bottom="canDeletePage ? 'Delete the current page' : 'A document needs one page'"
+            data-testid="delete-page"
+            :disabled="!canDeletePage"
+            @click="deleteCurrentPage"
+          >
+            <i class="pi pi-trash text-[11px]" />
+          </button>
+        </template>
+        <span class="num ml-1.5 text-micro text-faint">{{ pageCount }}</span>
+      </div>
     </div>
 
     <div class="flex-1 min-h-0 px-1 pb-4">
       <PageThumbnails :pdf-doc="pdfDoc" />
     </div>
-  </aside>
 
   <Dialog
     :visible="pendingRestore !== null"
@@ -133,6 +158,7 @@
       </div>
     </template>
   </Dialog>
+  </aside>
 </template>
 
 <script setup lang="ts">
@@ -145,6 +171,8 @@ import { useFormFieldsStore, type FieldType } from '@/stores/formFields.store'
 import { useEditorStore } from '@/stores/editor.store'
 import type { ArchivedField } from '@/services/fields'
 import PageThumbnails from '@/components/pdf/PageThumbnails.vue'
+import FieldTypeIcon from '@/components/form-fields/FieldTypeIcon.vue'
+import { usePageOperations } from '@/composables/usePageOperations'
 
 /**
  * The editor's one rail — Fields, then Pages — as the `Editor` artboard draws
@@ -164,15 +192,20 @@ const documentStore = useDocumentStore()
 const formFieldsStore = useFormFieldsStore()
 const editorStore = useEditorStore()
 
-const hasDocument = computed(() => !!documentStore.activeDocument)
-const pageCount = computed(() => documentStore.activeDocument?.numPages ?? 0)
+const { canDeletePage, addBlankPage, deleteCurrentPage } = usePageOperations()
 
-const fieldTypes: { value: FieldType; label: string; icon: string }[] = [
-  { value: 'text', label: 'Text', icon: 'pi pi-pencil' },
-  { value: 'textarea', label: 'Paragraph', icon: 'pi pi-align-left' },
-  { value: 'checkbox', label: 'Checkbox', icon: 'pi pi-check-square' },
-  { value: 'radio', label: 'Radio group', icon: 'pi pi-circle' },
-  { value: 'dropdown', label: 'Dropdown', icon: 'pi pi-chevron-down' },
+const pageCount = computed(() => documentStore.activeDocument?.numPages ?? 0)
+// Not merely "a document is open": until pdf.js has read it there is an empty
+// canvas of the browser's default size, and a field placed on that lands
+// somewhere else once the page is drawn.
+const pageIsReady = computed(() => pageCount.value > 0)
+
+const fieldTypes: { value: FieldType; label: string }[] = [
+  { value: 'text', label: 'Text' },
+  { value: 'textarea', label: 'Paragraph' },
+  { value: 'checkbox', label: 'Checkbox' },
+  { value: 'radio', label: 'Radio group' },
+  { value: 'dropdown', label: 'Dropdown' },
 ]
 
 // Clicking the armed type again disarms it, so there is a way out that is not

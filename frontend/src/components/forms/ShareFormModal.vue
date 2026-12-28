@@ -190,7 +190,7 @@ const isCopying = ref(false)
  * Unlike publishing, this calls the service directly instead of emitting to the
  * parent. Publishing is emitted because three different screens each keep their
  * own copy of the form and all of them render its status; this flag is rendered
- * nowhere but here, so threading an event through `FormSavePanel`, `FormsList`
+ * nowhere but here, so threading an event through `EditorTopBar`, `FormsList`
  * and `FormsManagementView` would add three call sites to keep a value in sync
  * that none of them displays.
  *

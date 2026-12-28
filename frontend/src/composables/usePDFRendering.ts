@@ -55,9 +55,13 @@ export function usePDFRendering() {
       // can include marked-content markers); we only ever call getTextContent() with
       // default options, so items are always TextItem. Assert against our minimal surface.
       pdfDoc.value = pdf as unknown as PDFDocumentProxy
-      documentStore.updateDocumentPages(documentStore.activeDocument.id, pdf.numPages)
+      const documentId = documentStore.activeDocument.id
 
       await renderPage()
+
+      // After the first render: a page count is what tells the rail that fields
+      // can be placed, and until then the canvas is an empty default-sized one.
+      documentStore.updateDocumentPages(documentId, pdf.numPages)
     } catch (error) {
       console.error('Error loading PDF:', error)
       pdfDoc.value = null
@@ -104,6 +108,10 @@ export function usePDFRendering() {
       const renderContext = {
         canvasContext: offscreenContext,
         viewport: viewport,
+        // The form fields are drawn by our own overlay. Left on the canvas too,
+        // each one showed twice: a box, and a dropdown's first option printed
+        // underneath the control.
+        annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS,
         enableWebGL: true // Try to enable WebGL for faster rendering if available
       }
 
@@ -138,9 +146,6 @@ export function usePDFRendering() {
     const textLayerDiv = textLayerRef.value
     const mainCanvas = canvasRef.value
 
-    // Clear previous text layer
-    textLayerDiv.innerHTML = ''
-
     try {
       const page = await pdfDoc.value.getPage(documentStore.activeDocument.currentPage)
       const textContent = await page.getTextContent()
@@ -155,6 +160,10 @@ export function usePDFRendering() {
       textLayerDiv.style.position = 'absolute'
       textLayerDiv.style.top = '0'
       textLayerDiv.style.left = '0'
+
+      // Cleared here rather than before the awaits above: two overlapping
+      // renders would both find it empty and write the text twice.
+      textLayerDiv.innerHTML = ''
 
       // Render each text item
       textContent.items.forEach((item: PDFPageTextItem) => {

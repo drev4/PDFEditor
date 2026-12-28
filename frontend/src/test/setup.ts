@@ -124,6 +124,7 @@ global.DOMMatrix = class DOMMatrix {
 
 // Mock pdfjs-dist
 vi.mock('pdfjs-dist', () => ({
+  AnnotationMode: { DISABLE: 0, ENABLE: 1, ENABLE_FORMS: 2, ENABLE_STORAGE: 3 },
   getDocument: vi.fn(),
   GlobalWorkerOptions: { workerSrc: '' },
   version: '5.0.0'

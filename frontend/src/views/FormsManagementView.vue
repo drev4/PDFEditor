@@ -25,7 +25,7 @@
                had been editing. -->
           <button
             type="button"
-            class="flex items-center gap-1.5 h-control px-3.5 rounded-control bg-accent hover:bg-accent-pressed text-white text-row font-medium transition-colors"
+            class="flex items-center gap-1.5 h-control px-3.5 rounded-control bg-accent hover:bg-accent-pressed text-white text-row font-medium whitespace-nowrap transition-colors"
             data-testid="new-form-button"
             @click="startNewForm"
           >
@@ -63,7 +63,7 @@
           </button>
         </div>
         <div class="flex-grow" />
-        <span class="num text-meta text-faint">
+        <span class="num text-meta text-faint hidden sm:block">
           {{ visibleForms.length }} {{ visibleForms.length === 1 ? 'form' : 'forms' }}
         </span>
       </div>
@@ -82,8 +82,8 @@
         >
           <span class="col-label">Form</span>
           <span class="col-label">Status</span>
-          <span class="col-label text-right">Responses</span>
-          <span class="col-label">Updated</span>
+          <span class="col-label text-right hidden sm:block">Responses</span>
+          <span class="col-label hidden sm:block">Updated</span>
           <span />
         </div>
 
@@ -112,7 +112,9 @@
                 </button>
                 <div class="text-mono text-faint mt-px truncate">
                   <span class="num">{{ form._count?.fields ?? 0 }}</span> fields ·
-                  <span class="num">{{ form.viewCount || 0 }}</span> views
+                  <span class="hidden sm:inline"><span class="num">{{ form.viewCount || 0 }}</span> views</span>
+                  <!-- The Responses column does not fit on a phone, so it goes here. -->
+                  <span class="sm:hidden"><span class="num">{{ form._count?.responses || 0 }}</span> responses</span>
                 </div>
               </div>
             </div>
@@ -121,11 +123,11 @@
               <StatusPill :status="form.status" />
             </div>
 
-            <span class="num text-meta text-right" :class="{ 'text-disabled': !form._count?.responses }">
+            <span class="num text-meta text-right hidden sm:block" :class="{ 'text-disabled': !form._count?.responses }">
               {{ form._count?.responses || '—' }}
             </span>
 
-            <span class="text-meta text-muted">{{ relativeTime(form.updatedAt) }}</span>
+            <span class="text-meta text-muted hidden sm:block">{{ relativeTime(form.updatedAt) }}</span>
 
             <div class="flex items-center justify-center">
               <button
@@ -393,5 +395,13 @@ function handleDelete(form: Form) {
    first column has to be able to shrink and truncate. */
 .forms-row {
   grid-template-columns: minmax(0, 1fr) 116px 116px 132px 40px;
+}
+
+/* The fixed columns alone are wider than a phone, which left the form's name
+   with no width at all. Tailwind's `sm`, where the two hidden columns return. */
+@media (max-width: 639.98px) {
+  .forms-row {
+    grid-template-columns: minmax(0, 1fr) auto 28px;
+  }
 }
 </style>

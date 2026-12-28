@@ -65,8 +65,8 @@ describe('PDFViewer', () => {
       global: {
         plugins: [PrimeVue],
         stubs: {
-          PDFToolbar: true,
-          DrawingToolbar: true,
+          PDFToolbar: { name: 'PDFToolbar', template: '<div><slot name="tools" /></div>' },
+          EditorTools: true,
           ImageControls: true,
           TextControls: true,
           SearchSpotlight: true
@@ -239,8 +239,8 @@ describe('PDFViewer', () => {
     }]
 
     const wrapper = mountComponent()
-    const drawingToolbar = wrapper.findComponent({ name: 'DrawingToolbar' })
-    await drawingToolbar.vm.$emit('select-tool', 'search')
+    const editorTools = wrapper.findComponent({ name: 'EditorTools' })
+    await editorTools.vm.$emit('select-tool', 'search')
     await wrapper.vm.$nextTick()
 
     const searchSpotlight = wrapper.findComponent({ name: 'SearchSpotlight' })
@@ -267,8 +267,8 @@ describe('PDFViewer', () => {
     }]
 
     const wrapper = mountComponent()
-    const drawingToolbar = wrapper.findComponent({ name: 'DrawingToolbar' })
-    await drawingToolbar.vm.$emit('select-tool', 'text')
+    const editorTools = wrapper.findComponent({ name: 'EditorTools' })
+    await editorTools.vm.$emit('select-tool', 'text')
     await wrapper.vm.$nextTick()
 
     expect(editorStore.textPreview).toBeTruthy()

@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 import { useDocumentStore } from '@/stores/document.store'
 import { useEditorStore } from '@/stores/editor.store'
 import { useDragAndDrop } from './useDragAndDrop'
-import { hexToRgb, canvasToPDF, calculateTransform } from '@/utils/pdfCoordinates'
+import { hexToRgb, canvasToPDF, calculateTransform, displayScaleOf } from '@/utils/pdfCoordinates'
 
 export function useTextPlacement(canvasRef: Ref<HTMLCanvasElement | null>) {
   const documentStore = useDocumentStore()
@@ -15,6 +15,7 @@ export function useTextPlacement(canvasRef: Ref<HTMLCanvasElement | null>) {
         editorStore.updateTextPreviewPosition(x, y)
       }
     },
+    getDisplayScale: () => displayScaleOf(canvasRef.value),
     getElementPosition: () => ({
       x: editorStore.textPreview?.x || 0,
       y: editorStore.textPreview?.y || 0
@@ -94,7 +95,7 @@ export function useTextPlacement(canvasRef: Ref<HTMLCanvasElement | null>) {
       // The text is in the in-memory buffer and nowhere else. It is not
       // uploaded here on purpose: an edit is not a decision until the user says
       // so, and writing every placement straight to the server gave someone
-      // trying something out no way back. `Save all` in the editor panel is
+      // trying something out no way back. `Save` in the editor's top bar is
       // what commits it; this only records that there is something to commit.
       documentStore.markEdited()
     } catch (error) {

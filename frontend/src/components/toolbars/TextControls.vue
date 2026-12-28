@@ -1,84 +1,53 @@
 <template>
-  <div class="text-controls">
-    <div class="text-controls-row">
-      <div class="text-input-group">
-        <label>Texto:</label>
-        <input
-          type="text"
-          v-model="localText"
-          @input="$emit('update-text', localText)"
-          class="text-input"
-          placeholder="Type here..."
-        />
-      </div>
-
-      <div class="control-group">
-        <label>Tamaño:</label>
-        <input
-          type="number"
-          v-model.number="localFontSize"
-          @input="$emit('update-font-size', localFontSize)"
-          min="8"
-          max="72"
-          class="size-input"
-        />
-      </div>
-
-      <div class="control-group">
-        <label>Color:</label>
-        <input
-          type="color"
-          v-model="localColor"
-          @input="$emit('update-color', localColor)"
-          class="color-input"
-        />
-      </div>
-    </div>
-
-    <div class="text-controls-row">
-      <Button
-        label="Negrita"
-        icon="pi pi-bold"
-        @click="$emit('toggle-bold')"
-        :severity="isBold ? 'info' : 'secondary'"
-        size="small"
-        :outlined="!isBold"
+  <!-- The text itself is typed on the page, in the preview; this bar only
+       styles it and places it. -->
+  <div class="placement-bar" data-testid="text-controls">
+    <label class="flex items-center gap-2 text-mono text-muted">
+      Size
+      <input
+        type="number"
+        min="8"
+        max="72"
+        class="num w-14 h-7 px-2 rounded-input border border-line-strong text-mono text-ink outline-none focus:border-accent focus:shadow-focus"
+        :value="fontSize"
+        @input="onSize"
       />
-      <Button
-        label="Cursiva"
-        icon="pi pi-italic"
-        @click="$emit('toggle-italic')"
-        :severity="isItalic ? 'info' : 'secondary'"
-        size="small"
-        :outlined="!isItalic"
-      />
-    </div>
+    </label>
+    <input
+      type="color"
+      aria-label="Text colour"
+      class="w-7 h-7 p-0.5 rounded-input border border-line-strong bg-surface cursor-pointer"
+      :value="color"
+      @input="$emit('update-color', ($event.target as HTMLInputElement).value)"
+    />
+    <button
+      type="button"
+      class="w-7 h-7 rounded-input text-body font-semibold"
+      :class="isBold ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-surface-sunken'"
+      :aria-pressed="isBold"
+      aria-label="Bold"
+      @click="$emit('toggle-bold')"
+    >B</button>
+    <button
+      type="button"
+      class="w-7 h-7 rounded-input text-body italic"
+      :class="isItalic ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-surface-sunken'"
+      :aria-pressed="isItalic"
+      aria-label="Italic"
+      @click="$emit('toggle-italic')"
+    >I</button>
 
-    <div class="text-controls-row">
-      <Button
-        label="Confirmar"
-        icon="pi pi-check"
-        @click="$emit('confirm')"
-        severity="success"
-        size="small"
-      />
-      <Button
-        label="Cancel"
-        icon="pi pi-times"
-        @click="$emit('cancel')"
-        severity="danger"
-        size="small"
-        outlined
-      />
-    </div>
+    <div class="w-px h-[18px] bg-line" />
+
+    <Button label="Cancel" text severity="secondary" size="small" @click="$emit('cancel')" />
+    <Button label="Place text" size="small" :disabled="!text.trim()" @click="$emit('confirm')" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
 import Button from 'primevue/button'
 
-const props = defineProps<{
+defineProps<{
   text: string
   fontSize: number
   color: string
@@ -87,7 +56,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'update-text': [text: string]
   'update-font-size': [size: number]
   'update-color': [color: string]
   'toggle-bold': []
@@ -96,114 +64,10 @@ const emit = defineEmits<{
   'cancel': []
 }>()
 
-const localText = ref(props.text)
-const localFontSize = ref(props.fontSize)
-const localColor = ref(props.color)
-
-watch(() => props.text, (newVal) => {
-  localText.value = newVal
-})
-
-watch(() => props.fontSize, (newVal) => {
-  localFontSize.value = newVal
-})
-
-watch(() => props.color, (newVal) => {
-  localColor.value = newVal
-})
+// Half-typed numbers are ignored rather than applied: clearing the box to type
+// a new size would otherwise collapse the text to nothing.
+const onSize = (event: Event) => {
+  const size = Number((event.target as HTMLInputElement).value)
+  if (size >= 8 && size <= 72) emit('update-font-size', size)
+}
 </script>
-
-<style scoped>
-.text-controls {
-  position: fixed;
-  bottom: 2rem;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  z-index: 20;
-  background: white;
-  padding: 1rem;
-  border-radius: 0.5rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  min-width: 500px;
-}
-
-.text-controls-row {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: center;
-  align-items: center;
-}
-
-.text-input-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  flex: 1;
-}
-
-.control-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  align-items: flex-start;
-}
-
-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #6a6f7b;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.text-input {
-  padding: 0.5rem;
-  border: 1px solid #d8dae1;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  outline: none;
-  transition: border-color 0.2s ease;
-  width: 100%;
-}
-
-.text-input:focus {
-  border-color: #3554d1;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.size-input {
-  padding: 0.5rem;
-  border: 1px solid #d8dae1;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  outline: none;
-  transition: border-color 0.2s ease;
-  width: 70px;
-}
-
-.size-input:focus {
-  border-color: #3554d1;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.color-input {
-  width: 50px;
-  height: 35px;
-  border: 1px solid #d8dae1;
-  border-radius: 0.375rem;
-  cursor: pointer;
-  outline: none;
-}
-
-.color-input::-webkit-color-swatch-wrapper {
-  padding: 2px;
-}
-
-.color-input::-webkit-color-swatch {
-  border: none;
-  border-radius: 0.25rem;
-}
-</style>

@@ -216,3 +216,10 @@ export function unrotatedPageSize(
   const quarterTurned = normalizeRotation(rotation) === 90 || normalizeRotation(rotation) === 270
   return quarterTurned ? { pageWidth: h, pageHeight: w } : { pageWidth: w, pageHeight: h }
 }
+
+/**
+ * The ratio a canvas is *drawn* at: CSS sizes it to the column and the zoom,
+ * independently of the pixels it holds.
+ */
+export const displayScaleOf = (canvas: HTMLCanvasElement | null): number =>
+  canvas?.width ? (canvas.clientWidth || canvas.width) / canvas.width : 1
