@@ -125,10 +125,10 @@ describe('Serving an uploaded PDF', () => {
 
     const res = await request(app).get(`/uploads/pdfs/${token}/..`)
 
-    // The router normalises `/uploads/pdfs/<token>/..` down to `/uploads/pdfs/`
-    // before any handler sees it, so this lands on the catch-all rather than on
-    // the filename guard. Either way nothing is served.
-    expect(res.status).toBe(404)
+    // The filename guard's answer. Express does not normalise the path; supertest
+    // before 7.3 did, so this used to request `/uploads/pdfs/` and pass on the
+    // catch-all's 404 without reaching the guard.
+    expect(res.status).toBe(403)
   })
 
   it.each([
