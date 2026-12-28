@@ -1,7 +1,7 @@
 <template>
   <div class="flex items-center gap-[9px]">
     <div
-      class="flex items-center justify-center w-6 h-6 rounded-input bg-ink text-white flex-shrink-0"
+      class="flex items-center justify-center w-6 h-6 rounded-input bg-ink text-white shrink-0"
     >
       <svg
         width="14"

@@ -1,6 +1,6 @@
 <template>
   <aside
-    class="editor-rail flex-col w-rail flex-shrink-0 bg-surface-subtle border-r border-line overflow-y-auto"
+    class="editor-rail flex-col w-rail shrink-0 bg-surface-subtle border-r border-line overflow-y-auto"
     data-testid="editor-rail"
   >
     <!-- Fields -->

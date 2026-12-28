@@ -14,14 +14,14 @@
       @click="open = !open"
     >
       <span
-        class="flex items-center justify-center w-5 h-5 rounded-input bg-accent-soft text-accent text-tiny font-semibold flex-shrink-0"
+        class="flex items-center justify-center w-5 h-5 rounded-input bg-accent-soft text-accent text-tiny font-semibold shrink-0"
       >
         {{ initials }}
       </span>
-      <span class="flex-grow min-w-0 truncate font-medium">
+      <span class="grow min-w-0 truncate font-medium">
         {{ store.activeOrganization?.name ?? 'Organization' }}
       </span>
-      <i class="pi pi-angle-down text-faint text-[12px] flex-shrink-0" />
+      <i class="pi pi-angle-down text-faint text-[12px] shrink-0" />
     </button>
 
     <ul
@@ -37,11 +37,11 @@
           :data-testid="`org-option-${organization.id}`"
           @click="choose(organization.id)"
         >
-          <span class="flex-grow min-w-0 truncate">{{ organization.name }}</span>
-          <span class="text-meta text-faint capitalize flex-shrink-0">{{ organization.role }}</span>
+          <span class="grow min-w-0 truncate">{{ organization.name }}</span>
+          <span class="text-meta text-faint capitalize shrink-0">{{ organization.role }}</span>
           <i
             v-if="organization.id === store.activeOrganizationId"
-            class="pi pi-check text-accent text-[11px] flex-shrink-0"
+            class="pi pi-check text-accent text-[11px] shrink-0"
           />
         </button>
       </li>

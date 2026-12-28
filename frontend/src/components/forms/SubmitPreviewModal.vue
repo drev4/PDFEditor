@@ -27,21 +27,21 @@
                 <span>Checked / Yes</span>
               </div>
               
-              <div v-else-if="field.type === 'radio' || field.type === 'dropdown'" class="text-ink bg-surface-subtle px-3 py-2 rounded border border-line">
+              <div v-else-if="field.type === 'radio' || field.type === 'dropdown'" class="text-ink bg-surface-subtle px-3 py-2 rounded-sm border border-line">
                 {{ answers[field.id] }}
               </div>
               
-              <div v-else-if="field.type === 'textarea'" class="text-ink bg-surface-subtle px-3 py-2 rounded border border-line whitespace-pre-wrap">
+              <div v-else-if="field.type === 'textarea'" class="text-ink bg-surface-subtle px-3 py-2 rounded-sm border border-line whitespace-pre-wrap">
                 {{ answers[field.id] }}
               </div>
               
-              <div v-else class="text-ink bg-surface-subtle px-3 py-2 rounded border border-line">
+              <div v-else class="text-ink bg-surface-subtle px-3 py-2 rounded-sm border border-line">
                 {{ answers[field.id] }}
               </div>
             </template>
             
             <template v-else>
-              <div class="text-faint italic bg-surface-subtle px-3 py-2 rounded border border-line">
+              <div class="text-faint italic bg-surface-subtle px-3 py-2 rounded-sm border border-line">
                 Not answered
               </div>
             </template>

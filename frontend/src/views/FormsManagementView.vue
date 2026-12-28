@@ -1,9 +1,9 @@
 <template>
   <AppShell>
-    <div class="forms-management-view flex flex-col flex-grow min-h-0 overflow-y-auto">
+    <div class="forms-management-view flex flex-col grow min-h-0 overflow-y-auto">
       <!-- Page header -->
       <header class="flex items-center gap-4 px-gutter pt-[26px] pb-5">
-        <div class="flex-grow min-w-0">
+        <div class="grow min-w-0">
           <h1 class="text-title">Forms</h1>
           <p class="mt-0.5 text-body text-muted">Upload a PDF, place the fields, share the link.</p>
         </div>
@@ -62,7 +62,7 @@
             {{ tab.label }}
           </button>
         </div>
-        <div class="flex-grow" />
+        <div class="grow" />
         <span class="num text-meta text-faint hidden sm:block">
           {{ visibleForms.length }} {{ visibleForms.length === 1 ? 'form' : 'forms' }}
         </span>
@@ -70,7 +70,7 @@
 
       <!-- Loading -->
       <div v-if="formsStore.loading && !formsStore.forms.length" class="flex flex-col items-center py-20">
-        <ProgressSpinner style="width: 30px; height: 30px" strokeWidth="4" />
+        <ProgressSpinner style="width: 30px; height: 30px" :strokeWidth="4" />
         <p class="mt-4 text-body text-muted">Loading your forms</p>
       </div>
 
@@ -97,7 +97,7 @@
           >
             <div class="flex items-center gap-2.5 min-w-0">
               <div
-                class="flex items-center justify-center w-[30px] h-[30px] rounded-input border border-line text-muted flex-shrink-0"
+                class="flex items-center justify-center w-[30px] h-[30px] rounded-input border border-line text-muted shrink-0"
               >
                 <i class="pi pi-file text-[13px]" />
               </div>
@@ -151,7 +151,7 @@
         </div>
       </template>
 
-      <div class="flex-grow" />
+      <div class="grow" />
 
       <!-- Dropzone. Real, not a link to somewhere else that uploads: this is
            the first thing on the screen for someone with no forms yet. -->

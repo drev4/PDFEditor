@@ -8,7 +8,7 @@
         type="number"
         min="8"
         max="72"
-        class="num w-14 h-7 px-2 rounded-input border border-line-strong text-mono text-ink outline-none focus:border-accent focus:shadow-focus"
+        class="num w-14 h-7 px-2 rounded-input border border-line-strong text-mono text-ink outline-hidden focus:border-accent focus:shadow-focus"
         :value="fontSize"
         @input="onSize"
       />

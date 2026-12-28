@@ -494,6 +494,14 @@ It exists because the SPA can be checked from outside and the backend cannot —
 
 Each process also logs which of three states it is in at boot — not configured, configured but off, or reporting. `Configured` and `reporting` are different, and the difference is what fails silently.
 
+## `VITE_PRIMEUI_LICENSE` expires every year
+
+PrimeVue 5 is not MIT. It is free under the PrimeUI Community License below 1M USD of yearly revenue, 5 developers, 10 employees and 3M USD of outside funding, commercial SaaS included; above any of those it is paid per developer. The key is requested at <https://primeui.dev/licenses>, by whoever can confirm the company qualifies.
+
+**It lasts 12 months, plus 30 days of grace.** After that every page shows a red "Invalid PrimeUI License" notice, **the public form included**, with no deploy and nothing in any log. Renew it and rebuild the web image before then: like `VITE_SENTRY_DSN` it is a build argument, and it is public because it ships in the bundle. It is not committed, because the licence forbids publishing it for others to use.
+
+`Dockerfile.frontend` refuses to build without a key. It does not check that the key is valid, so look at `/login` after the first deploy that carries a new one.
+
 ## Free is on beta limits, and they have to be reverted
 
 `PLANS.free` currently reads `maxPublishedForms: 10`, `maxResponsesPerMonth: 1000`, `seats: 5`. **The design canvas says 1 / 50 / 1**, and those are the numbers to restore ([`features/0040`](../../features/0040-beta-plan-limits.md)).

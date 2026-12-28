@@ -22,7 +22,7 @@
       >
         <div class="flex items-start gap-3">
           <div :class="[
-            'w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0',
+            'w-10 h-10 rounded-lg flex items-center justify-center shrink-0',
             doc.id === documentStore.activeDocumentId
               ? 'bg-surface'
               : 'bg-danger-soft'

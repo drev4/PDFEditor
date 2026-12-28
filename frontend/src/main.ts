@@ -20,6 +20,8 @@ pinia.use(piniaPluginPersistedstate)
 app.use(pinia)
 app.use(router)
 app.use(PrimeVue, {
+  // Without a valid key PrimeVue 5 shows "Invalid PrimeUI License" on every page.
+  license: import.meta.env.VITE_PRIMEUI_LICENSE?.trim(),
   theme: {
     preset: VuePDFPreset,
     options: {

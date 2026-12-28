@@ -157,26 +157,26 @@ const fieldStyle = computed(() => {
   padding: 0 8px;
   font-family: inherit;
   font-size: 12.5px;
-  color: theme('colors.ink');
+  color: var(--color-ink);
   border: 0;
-  border-bottom: 1.5px solid theme('colors.field.underline');
+  border-bottom: 1.5px solid var(--color-field-underline);
   border-radius: 0;
   background-color: rgba(53, 84, 209, 0.03);
   transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 }
 
 .field-input::placeholder {
-  color: theme('colors.faint');
+  color: var(--color-faint);
 }
 
 /* Focus is the one moment a field becomes a control: it takes a full border,
    the control radius and the 3px accent ring from the System artboard. */
 .field-input:focus {
   outline: none;
-  border: 1.5px solid theme('colors.accent.DEFAULT');
+  border: 1.5px solid var(--color-accent);
   border-radius: 5px;
-  background-color: theme('colors.surface.DEFAULT');
-  box-shadow: theme('boxShadow.focus');
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-focus);
 }
 
 .textarea-input {
@@ -192,7 +192,7 @@ const fieldStyle = computed(() => {
 
 .checkbox-input {
   cursor: pointer;
-  accent-color: theme('colors.accent.DEFAULT');
+  accent-color: var(--color-accent);
   width: 100%;
   height: 100%;
   margin: 0;
@@ -206,7 +206,7 @@ const fieldStyle = computed(() => {
   padding: 4px 6px;
   font-size: 12px;
   background-color: rgba(53, 84, 209, 0.03);
-  border-bottom: 1.5px solid theme('colors.field.underline');
+  border-bottom: 1.5px solid var(--color-field-underline);
 }
 
 .radio-option {
@@ -216,12 +216,12 @@ const fieldStyle = computed(() => {
 }
 
 .radio-input {
-  accent-color: theme('colors.accent.DEFAULT');
+  accent-color: var(--color-accent);
 }
 
 .has-error .field-input,
 .has-error .radio-group {
-  border-bottom-color: theme('colors.danger.DEFAULT');
+  border-bottom-color: var(--color-danger);
   background-color: rgba(176, 42, 48, 0.04);
 }
 
@@ -230,8 +230,8 @@ const fieldStyle = computed(() => {
 }
 
 .has-error .field-input:focus {
-  border: 1.5px solid theme('colors.danger.DEFAULT');
-  box-shadow: theme('boxShadow.focus-danger');
+  border: 1.5px solid var(--color-danger);
+  box-shadow: var(--shadow-focus-danger);
 }
 
 /* Set beside the field rather than under it, as the artboard draws it: a red
@@ -241,7 +241,7 @@ const fieldStyle = computed(() => {
   top: 50%;
   left: calc(100% + 8px);
   transform: translateY(-50%);
-  color: theme('colors.danger.DEFAULT');
+  color: var(--color-danger);
   font-size: 11.5px;
   white-space: nowrap;
   z-index: 30;

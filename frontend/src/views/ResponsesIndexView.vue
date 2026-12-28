@@ -1,8 +1,8 @@
 <template>
   <AppShell>
-    <div class="flex flex-col flex-grow min-h-0 overflow-y-auto">
+    <div class="flex flex-col grow min-h-0 overflow-y-auto">
       <header class="flex items-end gap-4 px-gutter pt-[26px] pb-5">
-        <div class="flex-grow min-w-0">
+        <div class="grow min-w-0">
           <h1 class="text-title">Responses</h1>
           <p class="mt-0.5 text-body text-muted">
             Everything collected across this organization's forms, newest first.
@@ -17,7 +17,7 @@
         <select
           v-if="formsStore.forms.length"
           :value="formId ?? ''"
-          class="h-control-sm px-2.5 rounded-input border border-line-strong bg-surface text-body focus:outline-none focus:border-accent focus:shadow-focus"
+          class="h-control-sm px-2.5 rounded-input border border-line-strong bg-surface text-body focus:outline-hidden focus:border-accent focus:shadow-focus"
           data-testid="responses-form-filter"
           @change="onFilterChange"
         >
@@ -37,7 +37,7 @@
         {{ error }}
       </p>
 
-      <section v-if="rows.length" class="flex-grow">
+      <section v-if="rows.length" class="grow">
         <table class="w-full" data-testid="organization-responses-table">
           <thead>
             <tr class="border-b border-line-soft">
@@ -94,7 +94,7 @@
               <span class="num">{{ pageCount }}</span>
             </template>
           </span>
-          <div class="flex-grow" />
+          <div class="grow" />
           <button
             type="button"
             class="h-control-xs px-2.5 rounded-input text-meta text-muted hover:text-ink hover:bg-surface-sunken disabled:text-disabled disabled:hover:bg-transparent transition-colors"

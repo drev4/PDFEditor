@@ -4,7 +4,7 @@
   <div class="viewer-toolbar flex flex-wrap items-center gap-x-3 gap-y-1.5 min-h-[44px] px-3 sm:px-4 py-1.5 bg-surface border-b border-line">
     <slot name="tools" />
 
-    <div class="flex-grow hidden sm:block" />
+    <div class="grow hidden sm:block" />
 
     <div class="flex items-center gap-2 mx-auto sm:mx-0">
       <div class="viewer-group">
@@ -97,7 +97,7 @@ defineEmits<{
   align-items: center;
   height: 32px;
   padding: 0 3px;
-  border: 1px solid theme('colors.line.DEFAULT');
+  border: 1px solid var(--color-line);
   border-radius: 7px;
 }
 

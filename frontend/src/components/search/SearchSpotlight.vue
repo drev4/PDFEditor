@@ -12,7 +12,7 @@
         ref="searchInput"
         v-model="searchQuery"
         type="text"
-        class="spotlight-input flex-1 min-w-0 bg-transparent text-body outline-none placeholder:text-faint"
+        class="spotlight-input flex-1 min-w-0 bg-transparent text-body outline-hidden placeholder:text-faint"
         placeholder="Search the document"
         aria-label="Search the document"
         @keydown.escape="close"

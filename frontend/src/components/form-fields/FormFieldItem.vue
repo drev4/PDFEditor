@@ -459,7 +459,7 @@ const stopResize = () => {
  */
 .form-field-item {
   position: absolute;
-  border: 1px solid theme('colors.field.idle');
+  border: 1px solid var(--color-field-idle);
   background: rgba(53, 84, 209, 0.05);
   border-radius: 3px;
   cursor: move;
@@ -472,14 +472,14 @@ const stopResize = () => {
 }
 
 .form-field-item:hover {
-  border-color: theme('colors.accent.DEFAULT');
+  border-color: var(--color-accent);
 }
 
 /* Selection is one of the three things accent is spent on. */
 .form-field-item.selected {
-  border: 1.5px solid theme('colors.accent.DEFAULT');
+  border: 1.5px solid var(--color-accent);
   background: rgba(53, 84, 209, 0.08);
-  box-shadow: theme('boxShadow.focus-field');
+  box-shadow: var(--shadow-focus-field);
 }
 
 .field-tag {
@@ -491,7 +491,7 @@ const stopResize = () => {
   display: flex;
   align-items: center;
   border-radius: 3px;
-  background: theme('colors.field.idle');
+  background: var(--color-field-idle);
   color: #ffffff;
   font-size: 9.5px;
   font-weight: 500;
@@ -513,12 +513,12 @@ const stopResize = () => {
 .form-field-item.selected .field-tag {
   left: -1.5px;
   top: -19px;
-  background: theme('colors.accent.DEFAULT');
+  background: var(--color-accent);
 }
 
 .field-label {
   font-size: 11px;
-  color: theme('colors.muted');
+  color: var(--color-muted);
   font-weight: 500;
   max-width: 88%;
   overflow: hidden;
@@ -532,7 +532,7 @@ const stopResize = () => {
   width: 7px;
   height: 7px;
   background: #ffffff;
-  border: 1.5px solid theme('colors.accent.DEFAULT');
+  border: 1.5px solid var(--color-accent);
   border-radius: 1px;
   z-index: 10;
 }
@@ -564,14 +564,14 @@ const stopResize = () => {
   align-items: center;
   gap: 6px;
   font-size: 10px;
-  color: theme('colors.muted');
+  color: var(--color-muted);
   white-space: nowrap;
 }
 
 .radio-circle {
   width: 11px;
   height: 11px;
-  border: 1.5px solid theme('colors.field.idle');
+  border: 1.5px solid var(--color-field-idle);
   border-radius: 50%;
   flex-shrink: 0;
   background: #ffffff;

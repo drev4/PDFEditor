@@ -12,7 +12,7 @@
     stroke-width="1.4"
     stroke-linecap="round"
     stroke-linejoin="round"
-    class="flex-shrink-0"
+    class="shrink-0"
     aria-hidden="true"
   >
     <template v-if="type === 'text'">

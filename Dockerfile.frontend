@@ -40,6 +40,14 @@ ARG VITE_SENTRY_DSN
 RUN node -e "const value=process.env.VITE_SENTRY_DSN; if(!value) process.exit(0); let url; try{url=new URL(value)}catch{throw new Error('VITE_SENTRY_DSN is set but is not a URL. Leave it empty to build without error tracking.')} if(!/^https?:$/.test(url.protocol)) throw new Error('VITE_SENTRY_DSN must be an http(s) DSN; the CSP connect-src origin is derived from it')"
 ENV VITE_SENTRY_DSN=${VITE_SENTRY_DSN}
 
+# The PrimeUI licence key. Required, unlike the DSN above: without it PrimeVue 5
+# puts "Invalid PrimeUI License" on every page, the public form included, so a
+# failed build that leaves the previous release running is the better outcome.
+# Public by design, since it ships in the bundle.
+ARG VITE_PRIMEUI_LICENSE
+RUN node -e "if(!process.env.VITE_PRIMEUI_LICENSE?.trim()) throw new Error('VITE_PRIMEUI_LICENSE build arg is required. See docs/sot/08-operations.md')"
+ENV VITE_PRIMEUI_LICENSE=${VITE_PRIMEUI_LICENSE}
+
 RUN npm run build --workspace=frontend
 
 FROM nginx:1.30.9-alpine AS runtime

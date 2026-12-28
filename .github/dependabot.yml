@@ -33,6 +33,9 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     groups:
+      # Majors included: Vitest and its plugins only work at the same version.
+      vitest:
+        patterns: ["vitest", "@vitest/*"]
       production-dependencies:
         dependency-type: production
         update-types:
@@ -47,8 +50,6 @@ updates:
     # rather than left open because they fill the limit above, and then the
     # ordinary updates never get a pull request at all.
     ignore:
-      - dependency-name: primevue
-        update-types: ['version-update:semver-major']
       - dependency-name: pinia
         update-types: ['version-update:semver-major']
       - dependency-name: '@pinia/testing'

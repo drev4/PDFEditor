@@ -6,7 +6,11 @@
   </RouterView>
   <!-- Global feedback surfaces: PrimeVue broadcasts every event to every
        mounted instance, so these must exist exactly once. -->
-  <Toast position="top-right" />
+  <!--
+    Not top-right: PrimeVue 5 keeps a toast open while the pointer is on it, and
+    there it lands under the pointer that just pressed Save, covering the buttons.
+  -->
+  <Toast position="bottom-right" />
   <ConfirmDialog />
 </template>
 
@@ -28,11 +32,3 @@ onMounted(async () => {
   await authStore.bootstrap()
 })
 </script>
-
-<style>
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-</style>

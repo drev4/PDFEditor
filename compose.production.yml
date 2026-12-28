@@ -99,6 +99,7 @@ services:
       dockerfile: Dockerfile.frontend
       args:
         VITE_API_URL: ${VITE_API_URL:?VITE_API_URL is required}
+        VITE_PRIMEUI_LICENSE: ${VITE_PRIMEUI_LICENSE:?VITE_PRIMEUI_LICENSE is required}
     depends_on:
       api:
         condition: service_healthy

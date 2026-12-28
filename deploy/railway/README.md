@@ -31,19 +31,21 @@ Railway manages database credentials. Use reference variables exactly as shown i
 | Migration | `Dockerfile.migrations` | image default | no, one-shot | none |
 | Backup | `Dockerfile.backup` | image default | no, scheduled | none |
 
-Set `RAILWAY_DOCKERFILE_PATH` per service. **Railway exposes service variables at Docker build time only when the Dockerfile declares an `ARG`**, and that sentence has already cost a day: `VITE_SENTRY_DSN` was set correctly on the web service and the SPA reported nothing, because `Dockerfile.frontend` declared no `ARG` for it (fixed in [`features/0041`](../../features/0041-sentry-reaches-the-spa.md)). The web service has **two** build variables, not one:
+Set `RAILWAY_DOCKERFILE_PATH` per service. **Railway exposes service variables at Docker build time only when the Dockerfile declares an `ARG`**, and that sentence has already cost a day: `VITE_SENTRY_DSN` was set correctly on the web service and the SPA reported nothing, because `Dockerfile.frontend` declared no `ARG` for it (fixed in [`features/0041`](../../features/0041-sentry-reaches-the-spa.md)). The web service has **three** build variables, not one:
 
 ```text
 # web-dev
 VITE_API_URL=https://api.dev.docaiflow.com/api
 VITE_SENTRY_DSN=
+VITE_PRIMEUI_LICENSE=…
 
 # web
 VITE_API_URL=https://api.docaiflow.com/api
 VITE_SENTRY_DSN=https://…ingest.<region>.sentry.io/…
+VITE_PRIMEUI_LICENSE=…
 ```
 
-Both are compiled in, so **changing either one requires a rebuild, not a restart**. Two checks confirm a rebuild actually happened, and neither needs platform access: the bundle filename in the served HTML must change, and the page's CSP `connect-src` must contain the Sentry ingest origin — it is derived from the DSN at build time, so a CSP without it means the build never saw the value.
+All are compiled in, so **changing any of them requires a rebuild, not a restart**. Two checks confirm a rebuild actually happened, and neither needs platform access: the bundle filename in the served HTML must change, and the page's CSP `connect-src` must contain the Sentry ingest origin — it is derived from the DSN at build time, so a CSP without it means the build never saw the value.
 
 Build the frontend separately in each project. Its API URL and CSP are compiled into the JavaScript, so moving an already-built web image between environments is unsafe. Disable Railway skipped builds for this service unless the build variables are guaranteed unchanged.
 
