@@ -44,7 +44,7 @@
       >
         <!-- Form Header -->
         <div class="flex items-start gap-3 mb-3">
-          <div class="w-10 h-10 rounded-lg bg-accent-soft flex items-center justify-center flex-shrink-0">
+          <div class="w-10 h-10 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
             <i class="pi pi-file text-accent text-section"></i>
           </div>
           <div class="flex-1 min-w-0">
@@ -57,7 +57,7 @@
           </div>
           <!-- Status Badge -->
           <div
-            class="px-2 py-1 rounded-full text-meta font-medium flex-shrink-0"
+            class="px-2 py-1 rounded-full text-meta font-medium shrink-0"
             :class="statusClass(form.status)"
           >
             {{ form.status }}

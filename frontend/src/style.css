@@ -8,16 +8,207 @@
 @import '@fontsource/jetbrains-mono/latin-400.css';
 @import '@fontsource/jetbrains-mono/latin-500.css';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* The utilities stay out of a cascade layer, unlike `@import 'tailwindcss'`.
+   PrimeVue injects its styles unlayered, and unlayered always beats layered, so
+   `class="p-4"` on a component would silently do nothing. */
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css';
+
+/* The DocAIFlow design system, read out of the `System` artboard. See
+   docs/sot/05-frontend-patterns.md §8. The `initial` lines REPLACE Tailwind's
+   defaults: a class that is no longer defined is dropped with no error, and
+   `grep` is the only check.
+   `static`, because component styles read these variables and Tailwind only
+   emits the ones it sees used in this file. */
+@theme static {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-inherit: inherit;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-ink: #191b21;
+  --color-muted: #6a6f7b;
+  --color-faint: #9ba1ac;
+  --color-disabled: #b9bec7;
+
+  --color-accent: #3554d1;
+  --color-accent-pressed: #2a45b8;
+  --color-accent-soft: #eef1fd;
+
+  --color-published: #12704f;
+  --color-published-soft: #e8f4ee;
+
+  --color-limit: #8a5c0a;
+  --color-limit-soft: #fbf2e0;
+
+  --color-danger: #b02a30;
+  --color-danger-soft: #f7ecec;
+
+  --color-neutral: #6a6f7b;
+  --color-neutral-soft: #f2f3f6;
+
+  --color-surface: #ffffff;
+  --color-surface-subtle: #fbfbfc;
+  --color-surface-sunken: #f4f5f7;
+  --color-surface-control: #f4f5f7;
+  --color-surface-track: #eceef2;
+
+  --color-line: #e7e8ec;
+  --color-line-strong: #d8dae1;
+  --color-line-soft: #f1f2f5;
+  --color-line-paper: #e2e4e9;
+
+  --color-field-idle: #7a90e2;
+  --color-field-underline: #cfd3da;
+  --color-field-guide: #e0642f;
+
+  --font-*: initial;
+  --font-sans:
+    'Instrument Sans', system-ui, -apple-system, 'Helvetica Neue', Arial,
+    sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --text-*: initial;
+  --text-nano: 9.5px;
+  --text-nano--line-height: 1.2;
+  --text-tiny: 10.5px;
+  --text-tiny--line-height: 1.3;
+  --text-label: 11px;
+  --text-label--line-height: 1.3;
+  --text-label--letter-spacing: 0.06em;
+  --text-label--font-weight: 600;
+  --text-micro: 11.5px;
+  --text-micro--line-height: 1.4;
+  --text-mono: 12px;
+  --text-mono--line-height: 1.4;
+  --text-meta: 12.5px;
+  --text-meta--line-height: 1.5;
+  --text-body: 13px;
+  --text-body--line-height: 1.5;
+  --text-row: 13.5px;
+  --text-row--line-height: 1.45;
+  --text-base: 14px;
+  --text-base--line-height: 1.5;
+  --text-brand: 14.5px;
+  --text-brand--line-height: 1.4;
+  --text-brand--letter-spacing: -0.01em;
+  --text-section: 15px;
+  --text-section--line-height: 1.4;
+  --text-section--font-weight: 600;
+  --text-title: 21px;
+  --text-title--line-height: 1.25;
+  --text-title--letter-spacing: -0.015em;
+  --text-title--font-weight: 600;
+  --text-display: 32px;
+  --text-display--line-height: 1.15;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 600;
+
+  --radius-chip: 3px;
+  --radius-input: 6px;
+  --radius-control: 7px;
+  --radius-card: 10px;
+  --radius-pill: 999px;
+
+  --spacing-gutter: 32px;
+  --spacing-sidebar: 232px;
+  --spacing-rail: 208px;
+  --spacing-panel: 288px;
+  --spacing-control: 36px;
+  --spacing-control-sm: 34px;
+  --spacing-control-xs: 32px;
+  --spacing-nav: 33px;
+  --spacing-row: 56px;
+  --spacing-touch: 48px;
+
+  --shadow-paper:
+    0 1px 3px rgba(25, 27, 33, 0.06), 0 8px 24px rgba(25, 27, 33, 0.05);
+  --shadow-menu: 0 6px 18px rgba(25, 27, 33, 0.1);
+  --shadow-focus: 0 0 0 3px rgba(53, 84, 209, 0.14);
+  --shadow-focus-field: 0 0 0 3px rgba(53, 84, 209, 0.13);
+  --shadow-focus-danger: 0 0 0 3px rgba(176, 42, 48, 0.12);
+
+  --background-color-field-fill: rgba(53, 84, 209, 0.05);
+  --background-color-field-fill-selected: rgba(53, 84, 209, 0.08);
+  --background-color-field-fill-answered: rgba(53, 84, 209, 0.03);
+  --background-color-field-fill-invalid: rgba(176, 42, 48, 0.04);
+}
+
+/* Tailwind 4 no longer gives buttons a pointer. */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@utility num {
+  /* Counts, dates, ids and coordinates. They line up in a column and are never
+     mistaken for prose — one of the three rules the canvas states. */
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@utility col-label {
+  /* The uppercase column label above a table or a properties field. */
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-faint);
+}
+
+@utility pill {
+  /* Status pill — `Published`, `Draft`, `Closed`, `Invited`, `Active`. The dot
+     carries the colour; the pill background stays quiet. */
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 21px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+@utility placement-bar {
+  /* The bar that styles and confirms a text or image before it is written to
+     the page. Docked to the canvas, not to the window. */
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-menu);
+}
+
+@utility pill-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
 
 @layer base {
   :root {
-    font-family: theme('fontFamily.sans');
+    font-family: var(--font-sans);
     line-height: 1.5;
     font-weight: 400;
-    color: theme('colors.ink');
+    color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -25,7 +216,7 @@
     margin: 0;
     min-width: 320px;
     min-height: 100vh;
-    background: theme('colors.surface.DEFAULT');
+    background: var(--color-surface);
     font-size: 14px;
   }
 
@@ -35,73 +226,12 @@
   }
 
   a {
-    color: theme('colors.accent.DEFAULT');
+    color: var(--color-accent);
     text-decoration: none;
   }
 
   a:hover {
-    color: theme('colors.accent.pressed');
-  }
-}
-
-@layer components {
-  /* Counts, dates, ids and coordinates. They line up in a column and are never
-     mistaken for prose — one of the three rules the canvas states. */
-  .num {
-    font-family: theme('fontFamily.mono');
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* The uppercase column label above a table or a properties field. */
-  .col-label {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: theme('colors.faint');
-  }
-
-  /* Status pill — `Published`, `Draft`, `Closed`, `Invited`, `Active`. The dot
-     carries the colour; the pill background stays quiet. */
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 21px;
-    padding: 0 8px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 500;
-    white-space: nowrap;
-  }
-
-  /* The bar that styles and confirms a text or image before it is written to
-     the page. Docked to the canvas, not to the window. */
-  .placement-bar {
-    position: absolute;
-    bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 20;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: max-content;
-    max-width: calc(100% - 24px);
-    padding: 8px 10px;
-    border: 1px solid theme('colors.line.DEFAULT');
-    border-radius: 10px;
-    background: theme('colors.surface.DEFAULT');
-    box-shadow: theme('boxShadow.menu');
-  }
-
-  .pill-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    flex-shrink: 0;
+    color: var(--color-accent-pressed);
   }
 }
 
@@ -122,14 +252,14 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: theme('colors.surface.sunken');
+  background: var(--color-surface-sunken);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: theme('colors.line.strong');
+  background: var(--color-line-strong);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: theme('colors.faint');
+  background: var(--color-faint);
 }

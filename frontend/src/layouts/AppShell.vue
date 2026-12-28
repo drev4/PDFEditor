@@ -2,7 +2,7 @@
   <div class="flex h-screen bg-surface overflow-hidden">
     <!-- Sidebar. 232px, the width the canvas fixes. -->
     <aside
-      class="hidden lg:flex flex-col w-sidebar flex-shrink-0 bg-surface-subtle border-r border-line"
+      class="hidden lg:flex flex-col w-sidebar shrink-0 bg-surface-subtle border-r border-line"
       data-testid="app-sidebar"
     >
       <BrandMark class="px-[18px] pt-5 pb-4" />
@@ -26,7 +26,7 @@
         </RouterLink>
       </nav>
 
-      <div class="flex-grow" />
+      <div class="grow" />
 
       <!-- The plan card the canvas puts above the account row. It draws itself
            only once the plan has loaded; see PlanCard.vue. -->
@@ -35,16 +35,16 @@
       <!-- Account. -->
       <div class="flex items-center gap-2.5 px-[18px] pb-[18px] pt-2.5">
         <div
-          class="flex items-center justify-center w-6 h-6 rounded-full bg-surface-track text-muted text-tiny font-semibold flex-shrink-0"
+          class="flex items-center justify-center w-6 h-6 rounded-full bg-surface-track text-muted text-tiny font-semibold shrink-0"
         >
           {{ initials }}
         </div>
-        <div class="flex-grow min-w-0 text-meta text-muted truncate" :title="email">
+        <div class="grow min-w-0 text-meta text-muted truncate" :title="email">
           {{ email }}
         </div>
         <button
           type="button"
-          class="flex items-center justify-center w-6 h-6 rounded-input text-faint hover:text-ink hover:bg-surface-sunken transition-colors flex-shrink-0"
+          class="flex items-center justify-center w-6 h-6 rounded-input text-faint hover:text-ink hover:bg-surface-sunken transition-colors shrink-0"
           data-testid="logout-button"
           aria-label="Log out"
           @click="handleLogout"
@@ -55,12 +55,12 @@
     </aside>
 
     <!-- Mobile top bar. The sidebar collapses below lg. -->
-    <div class="flex flex-col flex-grow min-w-0">
+    <div class="flex flex-col grow min-w-0">
       <div
-        class="lg:hidden flex items-center gap-3 h-14 flex-shrink-0 px-4 border-b border-line bg-surface"
+        class="lg:hidden flex items-center gap-3 h-14 shrink-0 px-4 border-b border-line bg-surface"
       >
         <BrandMark />
-        <div class="flex-grow" />
+        <div class="grow" />
         <RouterLink
           v-for="item in navItems"
           :key="item.to"
@@ -81,7 +81,7 @@
         </button>
       </div>
 
-      <main class="flex flex-col flex-grow min-w-0 overflow-hidden">
+      <main class="flex flex-col grow min-w-0 overflow-hidden">
         <slot />
       </main>
     </div>

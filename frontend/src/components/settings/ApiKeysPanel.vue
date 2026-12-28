@@ -154,7 +154,7 @@
               maxlength="100"
               placeholder="What will use it — “Zapier”, “our CRM”"
               data-testid="api-key-name"
-              class="flex-1 min-w-[220px] h-control-sm px-2.5 rounded-input border border-line-strong bg-surface text-body placeholder:text-faint focus:outline-none focus:border-accent focus:shadow-focus"
+              class="flex-1 min-w-[220px] h-control-sm px-2.5 rounded-input border border-line-strong bg-surface text-body placeholder:text-faint focus:outline-hidden focus:border-accent focus:shadow-focus"
             />
             <!-- The one accent action on this tab. -->
             <button

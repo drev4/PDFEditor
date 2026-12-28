@@ -24,14 +24,14 @@
     <!-- Form -->
     <div v-else-if="form" class="flex-1 flex flex-col h-screen overflow-hidden">
       <header
-        class="flex items-center gap-4 h-14 flex-shrink-0 px-6 bg-surface border-b border-line z-30"
+        class="flex items-center gap-4 h-14 shrink-0 px-6 bg-surface border-b border-line z-30"
       >
         <div class="min-w-0">
           <div class="text-base font-medium truncate">{{ title }}</div>
           <div v-if="description" class="text-micro text-faint truncate">{{ description }}</div>
         </div>
 
-        <div class="flex-grow" />
+        <div class="grow" />
 
         <!-- Progress. Mono, because it is a count. -->
         <div class="hidden md:flex items-center gap-2.5">
@@ -126,7 +126,7 @@
         rendered from the same boolean the server enforces.
       -->
       <p
-        class="px-6 py-3 flex-shrink-0 text-meta text-muted border-t border-line"
+        class="px-6 py-3 shrink-0 text-meta text-muted border-t border-line"
         data-testid="respondent-notice"
       >
         Your answers are sent to the organization that published this form, and
@@ -140,18 +140,18 @@
       </p>
 
       <footer
-        class="flex items-center h-[52px] flex-shrink-0 px-6 bg-surface border-t border-line"
+        class="flex items-center h-[52px] shrink-0 px-6 bg-surface border-t border-line"
       >
         <span v-if="requiredLeft" class="text-meta text-muted">
           <span class="num">{{ requiredLeft }}</span>
           required {{ requiredLeft === 1 ? 'field' : 'fields' }} left
         </span>
-        <div class="flex-grow" />
+        <div class="grow" />
         <div
           v-if="showBranding"
           class="flex items-center gap-1.5 h-[26px] px-2.5 rounded-pill border border-line"
         >
-          <div class="flex items-center justify-center w-3.5 h-3.5 rounded-chip bg-ink text-white flex-shrink-0">
+          <div class="flex items-center justify-center w-3.5 h-3.5 rounded-chip bg-ink text-white shrink-0">
             <i class="pi pi-file text-[8px]" />
           </div>
           <span class="text-micro text-muted">Made with DocAIFlow</span>
@@ -382,9 +382,9 @@ async function handleConfirmSubmit() {
 
 <style scoped>
 .public-paper :deep(.pdf-canvas-wrapper) {
-  background: theme('colors.surface.DEFAULT');
-  border: 1px solid theme('colors.line.paper');
-  box-shadow: theme('boxShadow.paper');
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-paper);
+  box-shadow: var(--shadow-paper);
 }
 
 /* The respondent's page is a document, not a workspace: no grid, no drawing

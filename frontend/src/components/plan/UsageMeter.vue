@@ -6,9 +6,9 @@
         {{ formattedUsed }} / {{ formattedLimit }}
       </span>
     </div>
-    <div class="h-[5px] rounded-[3px] bg-surface-track overflow-hidden">
+    <div class="h-[5px] rounded-chip bg-surface-track overflow-hidden">
       <div
-        class="h-[5px] rounded-[3px] transition-[width]"
+        class="h-[5px] rounded-chip transition-[width]"
         :class="barColour"
         :style="{ width: barWidth }"
       />

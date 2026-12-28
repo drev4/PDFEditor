@@ -159,7 +159,7 @@
               required
               placeholder="https://your-server.example.com/hooks/vuepdf"
               data-testid="webhook-url"
-              class="flex-1 min-w-[260px] h-control-sm px-2.5 rounded-input border border-line-strong bg-surface text-body placeholder:text-faint focus:outline-none focus:border-accent focus:shadow-focus"
+              class="flex-1 min-w-[260px] h-control-sm px-2.5 rounded-input border border-line-strong bg-surface text-body placeholder:text-faint focus:outline-hidden focus:border-accent focus:shadow-focus"
             />
             <!-- The one accent action on this tab. -->
             <button
@@ -192,7 +192,7 @@
             class="border-b border-line-soft"
           >
             <div class="flex items-center gap-4 px-gutter py-3">
-              <div class="flex-grow min-w-0">
+              <div class="grow min-w-0">
                 <div class="text-mono truncate">{{ endpoint.url }}</div>
                 <div class="text-meta text-faint truncate">
                   {{ endpoint.events.join(', ') }} · added

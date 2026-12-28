@@ -113,7 +113,7 @@ const selectTool = (toolId: ToolId) => {
   min-width: 32px;
   padding: 0 8px;
   border-radius: 7px;
-  color: theme('colors.muted');
+  color: var(--color-muted);
   font-size: 13px;
   transition: background-color 0.15s, color 0.15s;
 }
@@ -123,22 +123,22 @@ const selectTool = (toolId: ToolId) => {
 }
 
 .tool:hover:not(:disabled) {
-  background: theme('colors.surface.sunken');
-  color: theme('colors.ink');
+  background: var(--color-surface-sunken);
+  color: var(--color-ink);
 }
 
 .tool:focus-visible {
   outline: none;
-  box-shadow: theme('boxShadow.focus');
+  box-shadow: var(--shadow-focus);
 }
 
 .tool:disabled {
-  color: theme('colors.disabled');
+  color: var(--color-disabled);
 }
 
 .tool-on,
 .tool-on:hover:not(:disabled) {
-  background: theme('colors.accent.soft');
-  color: theme('colors.accent.DEFAULT');
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
 }
 </style>
