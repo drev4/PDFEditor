@@ -95,7 +95,7 @@ export function errorHandler(
   if (err instanceof ZodError || (err as any).issues) {
     return res.status(400).json({
       error: 'Validation error',
-      details: (err as ZodError).errors || (err as any).issues
+      details: (err as ZodError).issues
     })
   }
 

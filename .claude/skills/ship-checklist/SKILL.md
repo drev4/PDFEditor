@@ -18,9 +18,7 @@ Report the result honestly. A failing check is a finding to report, never someth
 ## 2. Tests
 
 ```bash
-npm run test:frontend
-npm run test:backend
-npm run test:e2e          # if a user-visible flow changed
+npm run test:all          # all suites, type checks and the frontend build; prints output only for a failure
 ```
 
 - **For a bug fix: does a test exist that fails without this change?** If it was not run against the unfixed code and seen to fail, it has not been shown to catch anything.
@@ -29,12 +27,7 @@ npm run test:e2e          # if a user-visible flow changed
 
 ## 3. Types and build
 
-```bash
-cd backend && npx tsc --noEmit
-npm run build --workspace=frontend      # runs vue-tsc
-```
-
-Neither runs in CI today, so this is the only place they get checked.
+Covered by `npm run test:all`, and by the `unit-tests` job in CI.
 
 ## 4. Contract and documentation
 

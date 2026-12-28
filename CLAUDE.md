@@ -51,6 +51,7 @@ In `.claude/agents/`. All read-only except `test-author`.
 ## Commands
 
 ```bash
+npm run test:all                 # everything below in parallel, one line per check; prints output only for a failure
 npm run dev                      # both workspaces (docker-compose up -d first, for PostgreSQL)
 npm run test:frontend            # Vitest, 73 specs / 638 tests beside the source
 npm run test:backend             # Vitest + supertest over a mocked Prisma, 33 specs / 419 tests in backend/tests/

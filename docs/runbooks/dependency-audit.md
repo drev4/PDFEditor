@@ -101,6 +101,16 @@ docker run --rm vuepdf-audit-runtime node -e "require('bcrypt').compareSync('…
 
 New advisories turned the gate red on `develop` with no dependency change in the repository. Twelve blocking findings, all but one fixed inside their declared ranges by a lockfile-only update: `express` 4.22.3 (with `body-parser` 1.20.9, `proxy-addr` 2.0.8 and `qs` 6.16.2), `multer` 2.5.0, `undici` 8.12.3 (pulled by `re2`'s `node-gyp`; `re2` itself unchanged, so the Node floor did not move), and `postcss` 8.5.32 with `source-map-js` 1.2.2. The remaining one, `zod` GHSA-mrhx-c7xc-m3w5, has no fix on the 3.x line and is excepted with its reachability argument; the migration to 4 is filed in [`docs/BACKLOG.md`](../BACKLOG.md). Backend, integration and frontend suites, both type checks and the frontend build were green after the update.
 
+## Triage of 2026-12-28
+
+The gate had been red since the exceptions expired on 2026-12-01, and new advisories against `tar` 7 and `effect` had arrived since. Everything blocking was fixed, so **`.audit-exceptions.json` is empty**.
+
+- **`tar` 8.2.3**, through `node-gyp` 13.2.0, in range. `re2` did not move, so neither did the Node floor.
+- **`deepmerge-ts` 8 and `effect` 3.22.6**, through `overrides` in the root `package.json`, because `@prisma/config` pins both exactly. `prisma generate` and `migrate deploy` were run against them, the latter in the migrations image. **Remove the override when Prisma is upgraded** to a version that pins fixed ones; 7.10.1 still pins `effect` 3.20.0.
+- **`zod` 4.6.7**, a major. One behaviour change would have corrupted data: zod 4 applies a `.default()` inside `.partial()`, so `PUT /fields/:id` with only a label would have reset `required` and `order`. `updateFieldSchema` redeclares both without defaults and `tests/fields.spec.ts` asserts it. The `message` texts inside a `400`'s `details` changed too.
+
+The moderates left are `bullmq`, `cron-parser`, `ip-address` and `semver`, all below the threshold.
+
 ## When Dependabot opens a pull request
 
 1. Read the diff. Do not auto-merge — see `.github/dependabot.yml` for why.

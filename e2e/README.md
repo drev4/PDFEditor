@@ -36,7 +36,7 @@ Playwright starts both apps itself (`webServer` in [`playwright.config.ts`](../p
 
 ```bash
 npm run test:e2e                    # parallel, the normal run
-npm run test:e2e -- --workers=1     # the CI setting
+npm run test:e2e -- --workers=1     # serial
 npm run test:e2e:ui                 # visual UI, best for development
 npm run test:e2e:headed             # watch the browser
 npm run test:e2e:debug              # Playwright Inspector

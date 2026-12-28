@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
 
 // Integration tests run against a REAL PostgreSQL database.
@@ -68,8 +69,9 @@ export default defineConfig({
         },
         setupFiles: ['./tests/integration/setup.ts'],
         include: ['tests/integration/**/*.{test,spec}.ts'],
-        // The suites share one database; run them one file at a time.
-        fileParallelism: false,
+        // Each worker owns a database, cloned here from the configured one.
+        globalSetup: ['./tests/integration/global-setup.ts'],
+        maxWorkers: Math.min(8, availableParallelism()),
         testTimeout: 30000
     },
 });

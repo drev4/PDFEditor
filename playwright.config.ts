@@ -5,8 +5,9 @@ export default defineConfig({
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
-    workers: process.env.CI ? 1 : undefined,
-    reporter: 'html',
+    // `open: 'never'` because the default serves the report after a failure and
+    // never returns, which hangs any run nobody is watching.
+    reporter: [['dot'], ['html', { open: 'never' }]],
     use: {
         baseURL: 'http://localhost:5173',
         trace: 'on-first-retry',
@@ -36,6 +37,11 @@ export default defineConfig({
             stdout: 'pipe',
             stderr: 'pipe',
             env: {
+                // What CI sets. A developer's `.env` says `development`, where
+                // Prisma prints every query: 680 KB of output on a green run.
+                NODE_ENV: 'test',
+                // `test` is silent by default; a failing request should not be.
+                LOG_LEVEL: 'warn',
                 // Every test registers its own user, and the register limiter
                 // defaults to 5 per hour per IP. Without this a clean checkout
                 // fails with 429s that look like application errors.
