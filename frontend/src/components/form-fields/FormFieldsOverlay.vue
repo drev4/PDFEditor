@@ -359,8 +359,11 @@ const handleOverlayClick = async (e: MouseEvent) => {
   // make sure there is a form to belong to, because the document itself has to
   // be stored for any of this to mean anything — see useFormManagement.
   try {
+    // Recorded before the wait, so that what the author does meanwhile is undone
+    // before it. The save that creates the form may drop it, hence the second.
+    const undo = editorStore.pushFieldsUndo(fieldsBeforePlacement, null, 'Field placed')
     await autoInitializeForm()
-    editorStore.pushFieldsUndo(fieldsBeforePlacement, null, 'Field placed')
+    editorStore.keepUndo(undo)
     formFieldsStore.markDirty()
   } catch (error) {
     console.error('Failed to prepare the form:', error)
@@ -431,19 +434,6 @@ const handleOverlayClick = async (e: MouseEvent) => {
 
 .field-preview i {
   font-size: 14px;
-}
-
-.field-preview.preview-checkbox,
-.field-preview.preview-radio {
-  border-color: #12704f;
-  background: rgba(16, 185, 129, 0.2);
-  color: #12704f;
-}
-
-.field-preview.preview-dropdown {
-  border-color: #8a5c0a;
-  background: rgba(245, 158, 11, 0.2);
-  color: #8a5c0a;
 }
 
 .adding-indicator {

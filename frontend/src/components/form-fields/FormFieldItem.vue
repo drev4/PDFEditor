@@ -325,9 +325,10 @@ const stopDrag = () => {
   document.removeEventListener('mousemove', onDrag)
   document.removeEventListener('mouseup', stopDrag)
 
-  const moved = formFieldsStore.fields.some(field => {
-    const start = dragStartPositions.value.get(field.id)
-    return !!start && (field.position.x !== start.x || field.position.y !== start.y)
+  // By resolved id: a save that lands mid-drag renames the fields being dragged.
+  const moved = [...dragStartPositions.value].some(([id, start]) => {
+    const field = formFieldsStore.fields.find(f => f.id === formFieldsStore.resolveFieldId(id))
+    return !!field && (field.position.x !== start.x || field.position.y !== start.y)
   })
 
   const count = dragStartPositions.value.size
@@ -339,7 +340,7 @@ const stopDrag = () => {
   dragIds.value = []
   dragStartPositions.value = new Map()
 
-  // Not saved here. `Save all` is what writes field positions, the same as it
+  // Not saved here. `Save` is what writes field positions, the same as it
   // is for text and images — see formFields.store.ts.
   if (moved) formFieldsStore.markDirty()
 }
@@ -429,11 +430,13 @@ const stopResize = () => {
   document.removeEventListener('mousemove', onResize)
   document.removeEventListener('mouseup', stopResize)
 
+  const id = formFieldsStore.resolveFieldId(props.field.id)
+  const position = (formFieldsStore.fields.find(f => f.id === id) ?? props.field).position
   const resized =
-    props.field.position.width !== resizeStart.value.width ||
-    props.field.position.height !== resizeStart.value.height ||
-    props.field.position.x !== resizeStart.value.fieldX ||
-    props.field.position.y !== resizeStart.value.fieldY
+    position.width !== resizeStart.value.width ||
+    position.height !== resizeStart.value.height ||
+    position.x !== resizeStart.value.fieldX ||
+    position.y !== resizeStart.value.fieldY
 
   commitGesture('Field resized', resized)
 
@@ -495,6 +498,16 @@ const stopResize = () => {
   letter-spacing: 0.01em;
   white-space: nowrap;
   pointer-events: none;
+  /* Only for the field being pointed at or edited. Printed labels usually sit
+     right above their field, exactly where the tag goes, so showing them all at
+     once hid the document from the person placing fields on it. */
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.form-field-item:hover .field-tag,
+.form-field-item.selected .field-tag {
+  opacity: 1;
 }
 
 .form-field-item.selected .field-tag {

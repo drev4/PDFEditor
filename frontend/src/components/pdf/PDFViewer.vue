@@ -20,160 +20,169 @@
         @zoom-in="zoomIn"
         @zoom-out="zoomOut"
         @rotate="rotate"
-      />
+      >
+        <template v-if="!readOnly" #tools>
+          <EditorTools @select-tool="handleToolSelection" />
+        </template>
+      </PDFToolbar>
 
-      <!-- PDF Canvas Container -->
-      <div class="flex-1 overflow-auto p-4 flex justify-center" ref="viewportRef">
-        <div class="pdf-document-container">
-          <!-- Drawing Toolbar Overlay -->
-          <DrawingToolbar
-            v-if="documentStore.activeDocument && !readOnly"
-            @select-tool="handleToolSelection"
-          />
+      <div class="relative flex flex-1 min-h-0">
+        <!-- PDF Canvas Container -->
+        <div
+          class="pdf-viewport flex-1 min-w-0 overflow-auto flex p-4"
+          :class="{ 'sm:p-7': !readOnly }"
+          :style="{ '--zoom': scale / BASE_SCALE }"
+        >
+          <div class="pdf-document-container">
+            <!-- No CSS rotation here. pdf.js already renders the page rotated
+                 (`getViewport({ scale, rotation })` in usePDFRendering.ts), so
+                 turning the wrapper as well rotated everything twice: at 90 the
+                 page showed at 180, and the field overlay - positioned in
+                 unrotated coordinates - sat nowhere near the page. -->
+            <!-- A click that lands on the page rather than on a field clears the
+                 selection (features/0048). It is bound here, not on the fields
+                 overlay, because that overlay is `pointer-events: none` and sits
+                 above `.text-layer` — making it take the pointer would take text
+                 selection and search highlighting away from the whole canvas. -->
+            <div class="pdf-canvas-wrapper" @click="clearFieldSelection">
+              <!-- Grid Overlay -->
+              <canvas
+                ref="gridCanvasRef"
+                class="grid-overlay"
+              ></canvas>
 
-          <!-- No CSS rotation here. pdf.js already renders the page rotated
-               (`getViewport({ scale, rotation })` in usePDFRendering.ts), so
-               turning the wrapper as well rotated everything twice: at 90 the
-               page showed at 180, and the field overlay - positioned in
-               unrotated coordinates - sat nowhere near the page. -->
-          <!-- A click that lands on the page rather than on a field clears the
-               selection (features/0048). It is bound here, not on the fields
-               overlay, because that overlay is `pointer-events: none` and sits
-               above `.text-layer` — making it take the pointer would take text
-               selection and search highlighting away from the whole canvas. -->
-          <div class="pdf-canvas-wrapper" @click="clearFieldSelection">
-            <!-- Grid Overlay -->
-            <canvas
-              ref="gridCanvasRef"
-              class="grid-overlay"
-            ></canvas>
+              <!-- Main PDF Canvas -->
+              <canvas
+                ref="canvasRef"
+                class="page-paper"
+              ></canvas>
 
-            <!-- Main PDF Canvas -->
-            <canvas
-              ref="canvasRef"
-              class="shadow-lg bg-white"
-            ></canvas>
+              <!-- Search Highlights Overlay -->
+              <canvas
+                ref="searchCanvasRef"
+                class="search-overlay"
+              ></canvas>
 
-            <!-- Search Highlights Overlay -->
-            <canvas
-              ref="searchCanvasRef"
-              class="search-overlay"
-            ></canvas>
+              <!-- Text Selection Layer -->
+              <div
+                ref="textLayerRef"
+                class="text-layer"
+                :style="{ transform: `scale(${canvasSize.displayScale})` }"
+              ></div>
 
-            <!-- Text Selection Layer -->
-            <div
-              ref="textLayerRef"
-              class="text-layer"
-            ></div>
-
-            <!-- Form Fields Overlay -->
-            <slot
-              name="fields-overlay"
-              :width="canvasSize.width"
-              :height="canvasSize.height"
-              :display-scale="canvasSize.displayScale"
-              :scale="scale"
-            >
-              <FormFieldsOverlay
-                v-if="canvasRef && !readOnly"
-                :canvas-width="canvasSize.width"
-                :canvas-height="canvasSize.height"
+              <!-- Form Fields Overlay -->
+              <slot
+                name="fields-overlay"
+                :width="canvasSize.width"
+                :height="canvasSize.height"
                 :display-scale="canvasSize.displayScale"
-              />
-            </slot>
+                :scale="scale"
+              >
+                <FormFieldsOverlay
+                  v-if="canvasRef && !readOnly"
+                  :canvas-width="canvasSize.width"
+                  :canvas-height="canvasSize.height"
+                  :display-scale="canvasSize.displayScale"
+                />
+              </slot>
 
-            <!-- Image Preview Overlay -->
-            <div
-              v-if="editorStore.imagePreview && !readOnly"
-              class="image-preview-container"
-              :style="{
-                left: `${editorStore.imagePreview.x}px`,
-                top: `${editorStore.imagePreview.y}px`,
-                width: `${editorStore.imagePreview.width}px`,
-                height: `${editorStore.imagePreview.height}px`
-              }"
-            >
-              <img
-                :src="editorStore.imagePreview.dataUrl"
-                class="image-preview"
-                :style="{
-                  transform: `scaleX(${flipHorizontal ? -1 : 1}) scaleY(${flipVertical ? -1 : 1})`
-                }"
-                @mousedown="startDrag"
-              />
+              <!-- The previews are positioned in canvas pixels, like the fields, so
+                   they are scaled as one with the canvas. Without it a preview
+                   sat away from where it was about to be written. -->
+              <div class="placement-layer" :style="{ transform: `scale(${canvasSize.displayScale})` }">
+                <!-- Image Preview Overlay -->
+                <div
+                  v-if="editorStore.imagePreview && !readOnly"
+                  class="image-preview-container"
+                  :style="{
+                    left: `${editorStore.imagePreview.x}px`,
+                    top: `${editorStore.imagePreview.y}px`,
+                    width: `${editorStore.imagePreview.width}px`,
+                    height: `${editorStore.imagePreview.height}px`
+                  }"
+                >
+                  <img
+                    :src="editorStore.imagePreview.dataUrl"
+                    class="image-preview"
+                    :style="{
+                      transform: `scaleX(${flipHorizontal ? -1 : 1}) scaleY(${flipVertical ? -1 : 1})`
+                    }"
+                    @mousedown="startDrag"
+                  />
 
-              <!-- Resize Handles -->
-              <div class="resize-handle nw" @mousedown.stop="startResize($event, 'nw')"></div>
-              <div class="resize-handle ne" @mousedown.stop="startResize($event, 'ne')"></div>
-              <div class="resize-handle sw" @mousedown.stop="startResize($event, 'sw')"></div>
-              <div class="resize-handle se" @mousedown.stop="startResize($event, 'se')"></div>
-            </div>
+                  <!-- Resize Handles -->
+                  <div class="resize-handle nw" @mousedown.stop="startResize($event, 'nw')"></div>
+                  <div class="resize-handle ne" @mousedown.stop="startResize($event, 'ne')"></div>
+                  <div class="resize-handle sw" @mousedown.stop="startResize($event, 'sw')"></div>
+                  <div class="resize-handle se" @mousedown.stop="startResize($event, 'se')"></div>
+                </div>
 
-            <!-- Text Preview Overlay (inside pdf-canvas-wrapper for correct coordinates) -->
-            <div
-              v-if="editorStore.textPreview && !readOnly"
-              class="text-preview-container"
-              :style="{
-                left: `${editorStore.textPreview.x}px`,
-                top: `${editorStore.textPreview.y}px`
-              }"
-              @mousedown="startTextDrag"
-            >
-              <input
-                ref="textPreviewInput"
-                type="text"
-                class="text-preview-input"
-                :value="editorStore.textPreview.text"
-                @input="handleTextInput"
-                @mousedown.stop
-                @click.stop
-                placeholder="Type here..."
-                :style="{
-                  fontSize: `${editorStore.textPreview.fontSize}px`,
-                  color: editorStore.textPreview.color,
-                  fontWeight: editorStore.textPreview.isBold ? 'bold' : 'normal',
-                  fontStyle: editorStore.textPreview.isItalic ? 'italic' : 'normal'
-                }"
-              />
+                <!-- Text Preview Overlay (inside pdf-canvas-wrapper for correct coordinates) -->
+                <div
+                  v-if="editorStore.textPreview && !readOnly"
+                  class="text-preview-container"
+                  :style="{
+                    left: `${editorStore.textPreview.x}px`,
+                    top: `${editorStore.textPreview.y}px`
+                  }"
+                  @mousedown="startTextDrag"
+                >
+                  <input
+                    ref="textPreviewInput"
+                    type="text"
+                    class="text-preview-input"
+                    :value="editorStore.textPreview.text"
+                    @input="handleTextInput"
+                    @mousedown.stop
+                    @click.stop
+                    placeholder="Type here..."
+                    :style="{
+                      fontSize: `${editorStore.textPreview.fontSize}px`,
+                      color: editorStore.textPreview.color,
+                      fontWeight: editorStore.textPreview.isBold ? 'bold' : 'normal',
+                      fontStyle: editorStore.textPreview.isItalic ? 'italic' : 'normal'
+                    }"
+                  />
+                </div>
+              </div>
             </div>
           </div>
-
-          <!-- Image Placement Controls -->
-          <ImageControls
-            v-if="editorStore.imagePreview && !readOnly"
-            :maintain-aspect-ratio="editorStore.imagePreview.maintainAspectRatio"
-            @toggle-aspect-ratio="editorStore.toggleMaintainAspectRatio()"
-            @reset-size="editorStore.resetImageSize()"
-            @flip-horizontal="toggleFlipHorizontal"
-            @flip-vertical="toggleFlipVertical"
-            @confirm="confirmImagePlacement"
-            @cancel="cancelImagePlacement"
-          />
-
-          <!-- Text Placement Controls -->
-          <TextControls
-            v-if="editorStore.textPreview && !readOnly"
-            :text="editorStore.textPreview.text"
-            :font-size="editorStore.textPreview.fontSize"
-            :color="editorStore.textPreview.color"
-            :is-bold="editorStore.textPreview.isBold"
-            :is-italic="editorStore.textPreview.isItalic"
-            @update-text="editorStore.updateTextPreviewText($event)"
-            @update-font-size="editorStore.updateTextPreviewFontSize($event)"
-            @update-color="editorStore.updateTextPreviewColor($event)"
-            @toggle-bold="editorStore.toggleTextBold()"
-            @toggle-italic="editorStore.toggleTextItalic()"
-            @confirm="confirmTextPlacement"
-            @cancel="cancelTextPlacement"
-          />
         </div>
+
+        <!-- Search -->
+        <SearchSpotlight
+          :is-visible="showSearchSpotlight"
+          @close="showSearchSpotlight = false"
+          @search="performSpotlightSearch"
+        />
       </div>
 
-      <!-- Search Spotlight -->
-      <SearchSpotlight
-        :is-visible="showSearchSpotlight"
-        @close="showSearchSpotlight = false"
-        @search="performSpotlightSearch"
+      <!-- Image Placement Controls -->
+      <ImageControls
+        v-if="editorStore.imagePreview && !readOnly"
+        :maintain-aspect-ratio="editorStore.imagePreview.maintainAspectRatio"
+        @toggle-aspect-ratio="editorStore.toggleMaintainAspectRatio()"
+        @reset-size="editorStore.resetImageSize()"
+        @flip-horizontal="toggleFlipHorizontal"
+        @flip-vertical="toggleFlipVertical"
+        @confirm="confirmImagePlacement"
+        @cancel="cancelImagePlacement"
+      />
+
+      <!-- Text Placement Controls -->
+      <TextControls
+        v-if="editorStore.textPreview && !readOnly"
+        :text="editorStore.textPreview.text"
+        :font-size="editorStore.textPreview.fontSize"
+        :color="editorStore.textPreview.color"
+        :is-bold="editorStore.textPreview.isBold"
+        :is-italic="editorStore.textPreview.isItalic"
+        @update-font-size="editorStore.updateTextPreviewFontSize($event)"
+        @update-color="editorStore.updateTextPreviewColor($event)"
+        @toggle-bold="editorStore.toggleTextBold()"
+        @toggle-italic="editorStore.toggleTextItalic()"
+        @confirm="confirmTextPlacement"
+        @cancel="cancelTextPlacement"
       />
     </div>
   </div>
@@ -194,12 +203,12 @@ import { useGridOverlay } from '@/composables/useGridOverlay'
 import PDFToolbar from '../toolbars/PDFToolbar.vue'
 import ImageControls from '../toolbars/ImageControls.vue'
 import TextControls from '../toolbars/TextControls.vue'
-import DrawingToolbar from '../toolbars/DrawingToolbar.vue'
+import EditorTools from '../toolbars/EditorTools.vue'
 import SearchSpotlight from '../search/SearchSpotlight.vue'
 import FormFieldsOverlay from '../form-fields/FormFieldsOverlay.vue'
 import { useFormFieldsStore } from '@/stores/formFields.store'
 import { usePDFFieldsLoader } from '@/composables/usePDFFieldsLoader'
-import { BASE_SCALE } from '@/utils/pdfCoordinates'
+import { BASE_SCALE, displayScaleOf } from '@/utils/pdfCoordinates'
 
 // Configure PDF.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -415,7 +424,7 @@ const measureCanvas = () => {
   canvasSize.value = {
     width: canvas.width,
     height: canvas.height,
-    displayScale: canvas.width ? (canvas.clientWidth || canvas.width) / canvas.width : 1
+    displayScale: displayScaleOf(canvas)
   }
 }
 
@@ -442,6 +451,7 @@ watch(canvasRef, (canvas, previous) => {
 const loadAndMeasure = async () => {
   await loadPDF()
   measureCanvas()
+  await drawOverlays()
 }
 
 onBeforeUnmount(() => {
@@ -449,20 +459,24 @@ onBeforeUnmount(() => {
   canvasObserver = null
 })
 
+/**
+ * Everything drawn over the page. `loadPDF` renders the page itself, so opening
+ * a document needs this too: without it there was no text to select, and no
+ * grid after an edit, until the zoom or the page changed.
+ */
+const drawOverlays = async () => {
+  drawGrid()
+  await renderTextLayer()
+  if (searchStore.searchMatches.length > 0) await drawSearchHighlights()
+}
+
 // Render page with all overlays
 const renderPageWithOverlays = async () => {
   const result = await renderPage()
   if (result) {
     measureCanvas()
     if (canvasObserver && canvasRef.value) canvasObserver.observe(canvasRef.value)
-    // Draw grid after rendering page
-    drawGrid()
-    // Render text layer for text selection
-    await renderTextLayer()
-    // Draw search highlights if there are active search results
-    if (searchStore.searchMatches.length > 0) {
-      await drawSearchHighlights()
-    }
+    await drawOverlays()
   }
 }
 
@@ -475,7 +489,6 @@ watch(() => documentStore.activeDocument?.id, async (newId, oldId) => {
     // SOLO si NO hay un formulario actual (para no sobrescribir campos de BD)
     if (!formFieldsStore.currentFormId) {
       // Esperamos un poco para asegurar que el documento está completamente cargado
-      // Y para dar tiempo a FormSavePanel a limpiar campos si es necesario
       await nextTick()
       setTimeout(async () => {
         // Verificar de nuevo que no hay formulario antes de cargar
@@ -483,7 +496,7 @@ watch(() => documentStore.activeDocument?.id, async (newId, oldId) => {
           console.log('Loading fields from PDF for document:', newId)
           await loadFieldsFromPDF()
         }
-      }, 700) // 700ms para asegurar que FormSavePanel terminó de limpiar
+      }, 700)
     }
   }
 }, { immediate: false })
@@ -570,7 +583,6 @@ onUnmounted(async () => {
 <style scoped>
 .pdf-viewer-container {
   position: relative;
-  background: linear-gradient(to bottom, #fbfbfc 0%, #f4f5f7 100%);
 }
 
 .pdf-canvas-wrapper {
@@ -578,15 +590,37 @@ onUnmounted(async () => {
   transition: transform 0.3s ease;
 }
 
+/*
+ * The page fits the column at the default zoom, and the zoom multiplies that.
+ *
+ * It used to be capped at 100% of the column at every zoom, so on any window
+ * narrower than the page "zoom in" changed the number and nothing else. The cap
+ * is in container units because a percentage would resolve against a wrapper
+ * that is itself sized by this canvas.
+ */
+.pdf-viewport {
+  container-type: inline-size;
+}
+
 canvas {
   display: block;
-  max-width: 100%;
+  max-width: calc(100cqw * var(--zoom, 1));
   height: auto;
 }
 
+/* `margin: auto` rather than `justify-content: center`, which cuts off the left
+   edge of a page wider than the column with no way to scroll to it. */
 .pdf-document-container {
   position: relative;
-  display: inline-block;
+  flex-shrink: 0;
+  margin: 0 auto;
+  height: max-content;
+}
+
+.page-paper {
+  background: #ffffff;
+  outline: 1px solid theme('colors.line.paper');
+  box-shadow: theme('boxShadow.paper');
 }
 
 .grid-overlay {
@@ -606,7 +640,18 @@ canvas {
   display: block;
 }
 
+.placement-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  z-index: 10;
+}
+
 .text-layer {
+  transform-origin: 0 0;
   position: absolute;
   top: 0;
   left: 0;
@@ -712,7 +757,7 @@ canvas {
 }
 
 .text-preview-container:hover {
-  border-color: #4f46e5;
+  border-color: #3554d1;
   background: rgba(255, 255, 255, 0.5);
 }
 

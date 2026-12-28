@@ -5,7 +5,7 @@ import { useDocumentStore } from './document.store'
 /**
  * Edits made with the text and image tools are held in the browser until an
  * explicit save. This flag is the only thing that knows there is anything to
- * lose, so the editor's warning and its Save all button both hang off it.
+ * lose, so the editor's warning and its Save button both hang off it.
  */
 describe('document store — unsaved editor edits', () => {
   beforeEach(() => {

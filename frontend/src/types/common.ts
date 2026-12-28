@@ -1,4 +1,3 @@
-export type DrawingTool = 'cursor' | 'text' | 'image' | 'rectangle' | 'circle' | 'line'
 
 export interface Position {
   x: number

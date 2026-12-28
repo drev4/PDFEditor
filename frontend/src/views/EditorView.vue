@@ -3,82 +3,32 @@
     <!-- Top bar. The Editor artboard gives this 54px, a quiet document title
          and controls that stay neutral so the page itself is the loud thing. -->
     <header
-      class="flex items-center gap-3.5 h-[54px] flex-shrink-0 px-4 border-b border-line bg-surface"
+      class="flex items-center gap-2 h-[54px] flex-shrink-0 px-3 sm:px-4 border-b border-line bg-surface"
     >
-      <Button
-        icon="pi pi-bars"
-        text
-        rounded
-        size="small"
+      <button
+        type="button"
+        class="flex items-center justify-center w-8 h-8 rounded-input text-muted hover:text-ink hover:bg-surface-sunken transition-colors"
         aria-label="Menu"
         data-testid="editor-menu-button"
         @click="mobileMenuVisible = true"
-      />
-
-      <BrandMark class="hidden sm:flex" />
-
-      <div v-if="documentStore.activeDocument" class="flex items-center gap-2.5 min-w-0">
-        <div class="w-px h-[22px] bg-line hidden sm:block" />
-        <span class="text-base font-medium truncate max-w-[280px]">
-          {{ documentStore.activeDocument.name }}
-        </span>
-      </div>
-
-      <div class="flex-grow" />
+      >
+        <i class="pi pi-bars text-[14px]" />
+      </button>
 
       <RouterLink
         to="/dashboard"
-        class="hidden sm:flex items-center gap-1.5 h-control-xs px-3 rounded-control border border-line text-body font-medium text-ink hover:bg-surface-sunken transition-colors"
+        class="flex items-center gap-1.5 h-8 px-2 rounded-input text-body font-medium text-muted hover:text-ink hover:bg-surface-sunken transition-colors"
+        aria-label="Back to forms"
         data-testid="back-to-forms"
       >
-        <i class="pi pi-arrow-left text-[12px]" />
-        <span>Forms</span>
+        <i class="pi pi-chevron-left text-[11px]" />
+        <span class="hidden sm:inline">Forms</span>
       </RouterLink>
 
-      <!-- The one action that gets the work out of the product. It was at the
-           bottom of a side panel; this is where the Editor artboard puts the
-           document-level actions. -->
-      <button
-        v-if="documentStore.activeDocument"
-        type="button"
-        class="flex items-center gap-1.5 h-control-xs px-3 rounded-control border border-line text-body font-medium text-ink hover:bg-surface-sunken transition-colors"
-        data-testid="download-pdf-button"
-        @click="downloadPDF"
-      >
-        <i class="pi pi-download text-[13px]" />
-        <span class="hidden sm:inline">Download</span>
-      </button>
+      <div class="w-px h-[22px] mx-1 bg-line hidden sm:block" />
 
-      <FileUploader v-if="!documentStore.activeDocument" />
-      <button
-        v-else
-        type="button"
-        class="flex items-center justify-center w-control-xs h-control-xs rounded-control border border-line text-muted hover:text-ink hover:bg-surface-sunken transition-colors"
-        aria-label="Close document"
-        v-tooltip.bottom="'Close document'"
-        @click="closeDocument"
-      >
-        <i class="pi pi-times text-[13px]" />
-      </button>
-
-      <div class="w-px h-[22px] bg-line" />
-
-      <div class="hidden md:block text-right">
-        <p class="text-meta text-muted truncate max-w-[180px]">
-          {{ authStore.user?.email }}
-        </p>
-      </div>
-
-      <button
-        type="button"
-        class="flex items-center justify-center w-control-xs h-control-xs rounded-control border border-line text-muted hover:text-danger hover:border-danger transition-colors"
-        data-testid="logout-button"
-        aria-label="Logout"
-        v-tooltip.bottom="'Log out'"
-        @click="handleLogout"
-      >
-        <i class="pi pi-sign-out text-[13px]" />
-      </button>
+      <EditorTopBar v-if="documentStore.activeDocument" />
+      <BrandMark v-else />
     </header>
 
     <!-- Mobile rail -->
@@ -94,12 +44,12 @@
     <Drawer
       v-model:visible="mobileMenuVisible"
       class="w-80 app-drawer"
-      :showHeader="false"
+      :pt="{ header: { style: 'display: none' } }"
     >
       <div class="flex flex-col h-full">
         <!-- Its own header, so the panel opens with the product's mark rather
              than the component's default bar. -->
-        <div class="flex items-center gap-3 px-1 pb-5">
+        <div class="flex items-center gap-3 px-1 pt-5 pb-5">
           <BrandMark />
           <div class="flex-grow" />
           <button
@@ -138,7 +88,7 @@
         <div class="h-px bg-line" />
 
         <EditorRail
-          class="flex flex-1 lg:hidden w-full border-r-0 bg-transparent"
+          class="flex flex-1 lg:hidden !w-full !border-r-0 !bg-transparent"
           :pdf-doc="pdfViewerRef?.pdfDoc || null"
         />
 
@@ -190,18 +140,21 @@
         </div>
       </div>
 
-      <div v-else class="flex-1 flex overflow-hidden flex-col md:flex-row min-w-0">
+      <div v-else class="flex-1 flex overflow-hidden min-w-0">
         <div class="flex-1 relative bg-surface-sunken min-w-0">
           <PDFViewer ref="pdfViewerRef" />
         </div>
 
-        <aside v-if="documentStore.activeDocument" class="flex">
-          <PDFEditor />
-          <FieldPropertiesPanel
-            v-if="formFieldsStore.fields.length > 0 || formFieldsStore.selectedField"
-            class="hidden xl:flex"
-          />
-        </aside>
+        <!-- One panel, about the selected field. Below `lg` there is no room
+             beside the page, so it comes up from the bottom, and only while
+             something is selected. -->
+        <FieldPropertiesPanel
+          v-if="documentStore.activeDocument"
+          class="lg:flex lg:static lg:w-panel lg:h-full lg:max-h-none lg:border-t-0 lg:border-l lg:shadow-none"
+          :class="formFieldsStore.selectedFieldIds.length > 0
+            ? 'flex fixed inset-x-0 bottom-0 z-30 max-h-[48vh] border-t shadow-menu'
+            : 'hidden'"
+        />
       </div>
     </main>
 
@@ -232,7 +185,6 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink, useRouter, onBeforeRouteLeave, type RouteLocationRaw } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
-import Button from 'primevue/button'
 import Drawer from 'primevue/drawer'
 import ProgressSpinner from 'primevue/progressspinner'
 import { useAuthStore } from '@/stores/auth.store'
@@ -242,13 +194,12 @@ import { useFormsStore } from '@/stores/forms.store'
 import { useFormManagement } from '@/composables/useFormManagement'
 import { useFieldsErrorHandler } from '@/composables/useFieldsErrorHandler'
 import PDFViewer from '@/components/pdf/PDFViewer.vue'
-import PDFEditor from '@/components/editor/PDFEditor.vue'
+import EditorTopBar from '@/components/editor/EditorTopBar.vue'
 import EditorRail from '@/components/editor/EditorRail.vue'
 import FileUploader from '@/components/ui/FileUploader.vue'
 import BrandMark from '@/components/ui/BrandMark.vue'
 import UnsavedChangesDialog from '@/components/ui/UnsavedChangesDialog.vue'
 import { useAppNav } from '@/composables/useAppNav'
-import { useDownloadPDF } from '@/composables/useDownloadPDF'
 import { useEditorUndo } from '@/composables/useEditorUndo'
 import { useFieldKeyboard } from '@/composables/useFieldKeyboard'
 import FieldPropertiesPanel from '@/components/form-fields/FieldPropertiesPanel.vue'
@@ -259,12 +210,17 @@ const formFieldsStore = useFormFieldsStore()
 const formsStore = useFormsStore()
 const formManagement = useFormManagement()
 const { navItems } = useAppNav()
-const { downloadPDF } = useDownloadPDF()
 const router = useRouter()
 const toast = useToast()
 const pdfViewerRef = ref<InstanceType<typeof PDFViewer> | null>(null)
 
 const mobileMenuVisible = ref(false)
+
+// On a phone the field types live in the drawer, and the next step is a tap on
+// the page the drawer is covering.
+watch(() => formFieldsStore.fieldTypeToAdd, type => {
+  if (type) mobileMenuVisible.value = false
+})
 
 // Initialize error handler for fields
 useFieldsErrorHandler()
@@ -272,7 +228,7 @@ useFieldsErrorHandler()
 /**
  * There are two different ways to lose work here, and both have to be caught.
  *
- *  - Edits from the text and image tools live in the browser until `Save all`.
+ *  - Edits from the text and image tools live in the browser until `Save`.
  *  - A PDF that has been opened but never given a field has no form row at
  *    all, so closing the editor throws the whole document away. Saving it with
  *    no fields is a perfectly reasonable thing to want, and used to be
@@ -406,14 +362,6 @@ const handleLeaveCancel = () => {
 onMounted(() => {
   formsStore.fetchForms()
 })
-
-const closeDocument = () => {
-  if (!documentStore.activeDocumentId) return
-
-  // Closes the fields and the form with it. Closing only the document left the
-  // previous form's fields drawn over whatever PDF was opened next.
-  formManagement.resetEditorSession()
-}
 
 const handleLogout = async () => {
   // Awaited so the session is revoked server-side before navigating. The store

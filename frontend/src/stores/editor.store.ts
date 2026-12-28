@@ -70,7 +70,20 @@ export const useEditorStore = defineStore('editor', () => {
    * without a later drag rewriting history behind it.
    */
   const pushFieldsUndo = (fields: FormField[], selectedFieldId: string | null, label: string) => {
-    push({ kind: 'fields', label, fields: cloneFields(fields), selectedFieldId })
+    const entry: UndoEntry = { kind: 'fields', label, fields: cloneFields(fields), selectedFieldId }
+    push(entry)
+    return entry
+  }
+
+  /**
+   * Puts an entry back if a save cleared it.
+   *
+   * Only into an empty field history: anything there is newer, and an entry the
+   * author already undid must not return.
+   */
+  const keepUndo = (entry: UndoEntry) => {
+    const placed = formFieldsStore.fields.length > (entry.kind === 'fields' ? entry.fields.length : 0)
+    if (placed && !undoStack.value.some(e => e.kind === 'fields')) push(entry)
   }
 
   /**
@@ -109,7 +122,7 @@ export const useEditorStore = defineStore('editor', () => {
    * This is the sharp edge of undo in this product. `POST /forms/:id/fields/bulk`
    * rejects the **whole** payload when it carries an id that is not a live field
    * of the form, so one dead id in one old entry breaks every subsequent
-   * `Save all` — not just that field — until the page is reloaded. Deleting a
+   * `Save` — not just that field — until the page is reloaded. Deleting a
    * field therefore has to reach backwards through the stack:
    *
    * - `replacementId` set — the server hard-deleted a field that held no
@@ -281,6 +294,7 @@ export const useEditorStore = defineStore('editor', () => {
     maxUndoEntries: MAX_UNDO_ENTRIES,
     saveSnapshot,
     pushFieldsUndo,
+    keepUndo,
     undoLastEdit,
     forgetFieldId,
     rememberField,

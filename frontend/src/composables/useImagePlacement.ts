@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import { useDocumentStore } from '@/stores/document.store'
 import { useEditorStore } from '@/stores/editor.store'
 import { useDragAndDrop } from './useDragAndDrop'
-import { canvasToPDF, calculateTransform } from '@/utils/pdfCoordinates'
+import { canvasToPDF, calculateTransform, displayScaleOf } from '@/utils/pdfCoordinates'
 
 export function useImagePlacement(canvasRef: Ref<HTMLCanvasElement | null>) {
   const documentStore = useDocumentStore()
@@ -34,6 +34,7 @@ export function useImagePlacement(canvasRef: Ref<HTMLCanvasElement | null>) {
         editorStore.updateImagePreviewPosition(x, y)
       }
     },
+    getDisplayScale: () => displayScaleOf(canvasRef.value),
     getElementPosition: () => ({
       x: editorStore.imagePreview?.x || 0,
       y: editorStore.imagePreview?.y || 0

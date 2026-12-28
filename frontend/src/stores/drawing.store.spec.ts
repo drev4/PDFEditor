@@ -14,8 +14,6 @@ describe('DrawingStore', () => {
       expect(store.gridEnabled).toBe(false)
       expect(store.gridSize).toBe(20)
       expect(store.snapToGrid).toBe(false)
-      expect(store.activeDrawingTool).toBe('cursor')
-      expect(store.drawingToolbarPosition).toEqual({ x: 80, y: 150 })
     })
   })
 
@@ -40,33 +38,6 @@ describe('DrawingStore', () => {
       expect(store.snapToGrid).toBe(true)
       store.toggleSnapToGrid()
       expect(store.snapToGrid).toBe(false)
-    })
-  })
-
-  describe('setActiveDrawingTool', () => {
-    it('establece la herramienta activa', () => {
-      const store = useDrawingStore()
-
-      store.setActiveDrawingTool('search')
-      expect(store.activeDrawingTool).toBe('search')
-
-      store.setActiveDrawingTool('image')
-      expect(store.activeDrawingTool).toBe('image')
-
-      store.setActiveDrawingTool(null)
-      expect(store.activeDrawingTool).toBeNull()
-    })
-  })
-
-  describe('updateDrawingToolbarPosition', () => {
-    it('actualiza la posición de la toolbar', () => {
-      const store = useDrawingStore()
-
-      store.updateDrawingToolbarPosition({ x: 100, y: 200 })
-      expect(store.drawingToolbarPosition).toEqual({ x: 100, y: 200 })
-
-      store.updateDrawingToolbarPosition({ x: 0, y: 0 })
-      expect(store.drawingToolbarPosition).toEqual({ x: 0, y: 0 })
     })
   })
 

@@ -81,7 +81,7 @@ export const useFormFieldsStore = defineStore('formFields', () => {
    *
    * Placing, moving and resizing a field used to write to the server the moment
    * the mouse came up. That is a different model from the one the rest of the
-   * editor uses — text and images wait for `Save all` — and two save models in
+   * editor uses — text and images wait for `Save` — and two save models in
    * one screen means the user cannot know what is stored without remembering
    * which tool they used. Everything waits now.
    */
@@ -115,6 +115,16 @@ export const useFormFieldsStore = defineStore('formFields', () => {
   // everything this form ever archived, loaded from the server.
   const archivedFields = ref<ArchivedField[]>([])
 
+  /**
+   * Server ids by the local id they replaced.
+   *
+   * A save gives a new field its real id while the author may be in the middle
+   * of something that started with the local one: a drag, or an undo entry.
+   * Those keep working through here instead of quietly naming nothing.
+   */
+  const savedIds = new Map<string, string>()
+  const resolveFieldId = (id: string): string => savedIds.get(id) ?? id
+
   const selectedField = computed(() => {
     return fields.value.find(f => f.id === selectedFieldId.value) || null
   })
@@ -136,9 +146,10 @@ export const useFormFieldsStore = defineStore('formFields', () => {
    * the panel showing a field that is gone, and a nudge writing to nothing.
    */
   const setSelection = (ids: string[], primary?: string | null) => {
-    const live = ids.filter(id => fields.value.some(f => f.id === id))
+    const live = ids.map(resolveFieldId).filter(id => fields.value.some(f => f.id === id))
     selectedFieldIds.value = live
-    const wanted = primary === undefined ? selectedFieldId.value : primary
+    const requested = primary === undefined ? selectedFieldId.value : primary
+    const wanted = requested && resolveFieldId(requested)
     selectedFieldId.value = wanted && live.includes(wanted)
       ? wanted
       : (live[live.length - 1] ?? null)
@@ -192,7 +203,8 @@ export const useFormFieldsStore = defineStore('formFields', () => {
     return newField
   }
 
-  const updateField = (id: string, updates: Partial<Omit<FormField, 'id'>>) => {
+  const updateField = (fieldId: string, updates: Partial<Omit<FormField, 'id'>>) => {
+    const id = resolveFieldId(fieldId)
     const index = fields.value.findIndex(f => f.id === id)
     if (index !== -1) {
       const current = fields.value[index]
@@ -213,7 +225,8 @@ export const useFormFieldsStore = defineStore('formFields', () => {
     }
   }
 
-  const deleteField = (id: string) => {
+  const deleteField = (fieldId: string) => {
+    const id = resolveFieldId(fieldId)
     const index = fields.value.findIndex(f => f.id === id)
     if (index !== -1) {
       fields.value.splice(index, 1)
@@ -262,7 +275,7 @@ export const useFormFieldsStore = defineStore('formFields', () => {
   }
 
   const moveField = (id: string, x: number, y: number) => {
-    const field = fields.value.find(f => f.id === id)
+    const field = fields.value.find(f => f.id === resolveFieldId(id))
     if (field) {
       field.position.x = x
       field.position.y = y
@@ -270,7 +283,7 @@ export const useFormFieldsStore = defineStore('formFields', () => {
   }
 
   const resizeField = (id: string, width: number, height: number) => {
-    const field = fields.value.find(f => f.id === id)
+    const field = fields.value.find(f => f.id === resolveFieldId(id))
     if (field) {
       field.position.width = width
       field.position.height = height
@@ -357,7 +370,7 @@ export const useFormFieldsStore = defineStore('formFields', () => {
    * away from work.
    */
   const restoreFieldsSnapshot = (snapshot: FormField[], selection: string | null) => {
-    fields.value = cloneFields(snapshot)
+    fields.value = cloneFields(snapshot).map(f => ({ ...f, id: resolveFieldId(f.id) }))
     // The multi-selection is not restored, only filtered. An `UndoEntry` carries
     // one `selectedFieldId` and `forgetFieldId` scrubs exactly that one when a
     // row dies (features/0047); a second collection inside the entry would have
@@ -374,6 +387,7 @@ export const useFormFieldsStore = defineStore('formFields', () => {
     fieldTypeToAdd.value = null
     hasUnsavedChanges.value = false
     archivedFields.value = []
+    savedIds.clear()
   }
 
   const getFieldsForPage = (page: number) => {
@@ -435,6 +449,54 @@ export const useFormFieldsStore = defineStore('formFields', () => {
     setSelection([])
   }
 
+  /**
+   * Takes in the rows a save returned without losing what happened meanwhile.
+   *
+   * Replacing the list with the answer undid every edit made while the request
+   * was out, and clearing the dirty flag then reported that as saved. A field
+   * that is still as it was sent takes the server's version; one that was
+   * changed keeps the change and only learns its id. The list itself — what was
+   * added or removed — is always the author's.
+   */
+  const applySavedFields = (sent: FormField[], savedFields: Field[]) => {
+    const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+    if (isSame(fields.value, sent)) {
+      const selection = selectedFieldIds.value
+      rememberSavedIds(sent, savedFields)
+      fields.value = savedFields.map(toFormField)
+      setSelection(selection)
+      hasUnsavedChanges.value = false
+      return
+    }
+
+    rememberSavedIds(sent, savedFields)
+    const sentById = new Map(sent.map(f => [resolveFieldId(f.id), f]))
+    const savedById = new Map(savedFields.map(f => [f.id, f]))
+    const selection = selectedFieldIds.value
+
+    fields.value = fields.value.map(field => {
+      const saved = savedById.get(resolveFieldId(field.id))
+      if (!saved) return field
+      return isSame(field, sentById.get(saved.id))
+        ? toFormField(saved)
+        : { ...field, id: saved.id }
+    })
+    setSelection(selection)
+    hasUnsavedChanges.value = true
+  }
+
+  const rememberSavedIds = (sent: FormField[], savedFields: Field[]) => {
+    const known = new Set(sent.map(f => f.id))
+    // A field name is unique within a form, which is what pairs a new row with
+    // the local field it came from.
+    const created = new Map(savedFields.filter(f => !known.has(f.id)).map(f => [f.name, f.id]))
+    for (const field of sent) {
+      const id = isLocalFieldId(field.id) && created.get(field.name)
+      if (id) savedIds.set(field.id, id)
+    }
+  }
+
   const saveAllFields = async () => {
     const formId = currentFormId.value
     if (!formId) {
@@ -443,6 +505,7 @@ export const useFormFieldsStore = defineStore('formFields', () => {
     }
 
     return useAsyncAction({ loading, error }, async () => {
+      const sent = cloneFields(fields.value)
       const fieldsData: BulkFieldData[] = fields.value.map((field, index) => ({
         // A server id identifies an existing row, so the save is a diff and the
         // answers attached to it survive. Locally-created fields have no row
@@ -459,9 +522,11 @@ export const useFormFieldsStore = defineStore('formFields', () => {
       }))
 
       const { fields: savedFields, archived } = await fieldsService.bulkSave(formId, fieldsData)
-      loadFieldsFromForm(savedFields)
+      // Another form was opened meanwhile; this answer is not about it.
+      if (currentFormId.value !== formId) return savedFields
+
+      applySavedFields(sent, savedFields)
       archivedFieldIds.value = archived
-      hasUnsavedChanges.value = false
       // Only when this save actually archived something. The rail's list has to
       // grow the moment it happens, and re-reading it on every save would spend
       // a request on the answer "still none".
@@ -601,7 +666,7 @@ export const useFormFieldsStore = defineStore('formFields', () => {
    * That second half is not bookkeeping, it is the whole point. The bulk save
    * reads its removals as "a live field of this form whose id is not in the
    * payload" — so a field restored on the server but missing from this list is
-   * archived again by the very next `Save all`, with no error anywhere. The
+   * archived again by the very next `Save`, with no error anywhere. The
    * user watches what they just recovered disappear.
    *
    * It deliberately does **not** call `markDirty`. The restore is a server
@@ -655,6 +720,7 @@ export const useFormFieldsStore = defineStore('formFields', () => {
     selectedFields,
     hasMultiSelection,
     isFieldSelected,
+    resolveFieldId,
     fieldsByPage,
     startAddingField,
     cancelAddingField,

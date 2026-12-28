@@ -80,7 +80,7 @@ describe('SearchSpotlight', () => {
     })
 
     expect(wrapper.find('.search-results').exists()).toBe(true)
-    expect(wrapper.text()).toContain('1 de 2 resultados')
+    expect(wrapper.text()).toContain('1 of 2')
   })
 
   it('muestra mensaje de sin resultados', async () => {
@@ -94,7 +94,7 @@ describe('SearchSpotlight', () => {
 
     await wrapper.vm.$nextTick()
     expect(wrapper.find('.no-results').exists()).toBe(true)
-    expect(wrapper.text()).toContain('No se encontraron resultados')
+    expect(wrapper.text()).toContain('No matches')
   })
 
   it('navega al resultado siguiente', async () => {

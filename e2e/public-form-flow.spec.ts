@@ -59,7 +59,7 @@ test.describe('Public Form Submission', () => {
         // The fixture stores the field at x 50, y 50, 200 wide, in canvas pixels
         // at the default zoom — so on screen each is that times the shrink.
         await expect.poll(() => page.evaluate(() => {
-            const canvas = document.querySelector<HTMLCanvasElement>('.pdf-canvas-wrapper canvas.bg-white')!;
+            const canvas = document.querySelector<HTMLCanvasElement>('.page-paper')!;
             const box = canvas.getBoundingClientRect();
             const field = document.querySelector('.public-field-item')!.getBoundingClientRect();
             const shrink = box.width / canvas.width;

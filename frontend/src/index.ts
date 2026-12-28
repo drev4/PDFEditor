@@ -16,7 +16,6 @@ export * from './composables/useGridOverlay'
 export * from './composables/usePDFFieldsLoader'
 export * from './composables/useFormFieldsExport'
 export * from './composables/useThumbnails'
-export * from './composables/useToolbarDrag'
 export * from './composables/useAsyncAction'
 export * from './composables/useEditorUndo'
 
