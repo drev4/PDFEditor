@@ -304,10 +304,9 @@
         <h2 class="text-section">Remove {{ pendingSelectionCount }} fields?</h2>
 
         <p class="mt-2 text-body text-muted">
-          They stop appearing on the form straight away. Any of them that has already
-          collected responses is archived rather than deleted, so its answers and its
-          column in the responses table and the CSV are kept &mdash; you will be told
-          which.
+          They stop appearing on the form straight away. Responses already collected
+          through them are kept: those fields are archived rather than deleted, so
+          their columns stay in the responses table and in the CSV.
         </p>
       </div>
 
@@ -741,7 +740,9 @@ const confirmRemoveSelection = async () => {
     if (removedCount > 0) parts.push(`${removedCount} removed`)
     if (archivedCount > 0) {
       parts.push(
-        `${archivedCount} archived, keeping ${kept} ${kept === 1 ? 'response' : 'responses'}`
+        kept > 0
+          ? `${archivedCount} archived, keeping ${kept} ${kept === 1 ? 'response' : 'responses'}`
+          : `${archivedCount} archived`
       )
     }
 
@@ -793,7 +794,7 @@ const confirmRemoveField = async () => {
       severity: 'success',
       summary: result?.archived ? 'Field archived' : 'Field removed',
       detail: result?.archived
-        ? `“${fieldName}” no longer appears on the form. ${kept} ${kept === 1 ? 'response is' : 'responses are'} kept.`
+        ? `“${fieldName}” no longer appears on the form. ${kept > 0 ? `${kept} ${kept === 1 ? 'response is' : 'responses are'} kept.` : 'Answers from anyone filling it in now are kept.'}`
         : `“${fieldName}” was removed. It had collected no responses.`,
       life: 4000
     })

@@ -11,6 +11,65 @@ import { AppError } from '../middleware/errorHandler.js'
 
 export const formFieldsRouter = Router()
 
+/**
+ * Takes fields off a form. The one rule every removal follows.
+ *
+ * `Answer.field` is `onDelete: Cascade`, so deleting the row destroys every
+ * answer it holds. A field is therefore archived when it holds answers, and also
+ * when the form has ever been opened (features/0056): somebody may have the
+ * question on screen, and their answer needs a row to land on. Only a field
+ * nobody can have seen is really deleted.
+ */
+async function removeFields(tx: Prisma.TransactionClient, formId: string, fieldIds: string[]) {
+  if (fieldIds.length === 0) return { archived: [], deleted: [] }
+
+  // Sorted so two concurrent removals take the row locks in the same order and
+  // cannot deadlock each other.
+  const ids = [...fieldIds].sort()
+
+  // The lock goes **before** the count, and taking it afterwards restores the
+  // race in full. Inserting an `Answer` takes `FOR KEY SHARE` on the field it
+  // references, which conflicts with this: a submission arriving while we
+  // decide either lands first — and we see its answer — or waits until we
+  // commit.
+  await tx.$queryRaw`
+    SELECT id FROM "fields" WHERE id IN (${Prisma.join(ids)}) FOR UPDATE
+  `
+
+  const counts = await tx.answer.groupBy({
+    by: ['fieldId'],
+    where: { fieldId: { in: ids } },
+    _count: { _all: true }
+  })
+  const answerCounts = new Map(counts.map(row => [row.fieldId, row._count._all]))
+
+  // Locked against `GET /forms/public/:shareId`, which counts the view before it
+  // reads the fields: either we see that view, or it does not see these fields.
+  // After the field locks, never before — the bulk save already holds some.
+  const [form] = await tx.$queryRaw<{ view_count: number }[]>`
+    SELECT view_count FROM "forms" WHERE id = ${formId} FOR NO KEY UPDATE
+  `
+  const wasOpened = form.view_count > 0
+
+  const archived = ids
+    .filter(id => wasOpened || answerCounts.has(id))
+    .map(id => ({ id, answerCount: answerCounts.get(id) ?? 0 }))
+  const deleted = ids.filter(id => !wasOpened && !answerCounts.has(id))
+
+  if (deleted.length > 0) {
+    await tx.field.deleteMany({ where: { id: { in: deleted } } })
+  }
+
+  if (archived.length > 0) {
+    await tx.field.updateMany({
+      where: { id: { in: archived.map(f => f.id) } },
+      data: { deletedAt: new Date() }
+    })
+  }
+
+  return { archived, deleted }
+}
+
 const createFieldSchema = z.object({
   type: z.enum(['text', 'textarea', 'checkbox', 'radio', 'dropdown']),
   name: z.string().min(1).max(255),
@@ -239,9 +298,7 @@ formFieldsRouter.post('/:formId/fields/:fieldId/restore', authenticate, asyncHan
 // rule `POST /fields/check-pattern` and `GET /fields/archived` follow: a static
 // segment underneath a family of parameterised ones is where shadowing happens.
 //
-// The rule per field is features/0044's, unchanged and deliberately not
-// simplified: a field holding answers is archived, a field holding none is
-// really deleted. What changes is that the caller gets **one** answer for the
+// The rule per field is `removeFields`'s, like every other removal. What changes is that the caller gets **one** answer for the
 // whole set, so the editor can say "4 removed, 2 archived, 37 responses kept"
 // instead of narrating six requests.
 formFieldsRouter.post('/:formId/fields/delete', authenticate, asyncHandler(async (req: AuthRequest, res, next) => {
@@ -278,53 +335,9 @@ formFieldsRouter.post('/:formId/fields/delete', authenticate, asyncHandler(async
     })
   }
 
-  // Sorted so two concurrent requests over overlapping sets take the row locks
-  // in the same order and cannot deadlock each other - the bulk save sorts for
-  // the same reason.
-  const targetIds = [...requestedIds].sort()
-
-  const { archived, deleted } = await prisma.$transaction(async tx => {
-    // The lock goes **before** the count, and taking it afterwards restores the
-    // race in full. Inserting an `Answer` takes `FOR KEY SHARE` on the field it
-    // references, which conflicts with this: a submission arriving while we
-    // decide either lands first - and we see its answer, and archive - or waits
-    // until we commit and then fails its foreign key. Counting first leaves the
-    // window where a response is accepted with a 201 and its answer is cascaded
-    // away a moment later.
-    await tx.$queryRaw`
-      SELECT id FROM "fields" WHERE id IN (${Prisma.join(targetIds)}) FOR UPDATE
-    `
-
-    // One query for the whole set rather than one per field: the counts are
-    // what the editor reports back to the author, so they have to come from
-    // inside this transaction, after the lock.
-    const counts = await tx.answer.groupBy({
-      by: ['fieldId'],
-      where: { fieldId: { in: targetIds } },
-      _count: { _all: true }
-    })
-
-    const answerCounts = new Map(counts.map(row => [row.fieldId, row._count._all]))
-
-    const toArchive = targetIds.filter(id => (answerCounts.get(id) ?? 0) > 0)
-    const toDelete = targetIds.filter(id => (answerCounts.get(id) ?? 0) === 0)
-
-    if (toDelete.length > 0) {
-      await tx.field.deleteMany({ where: { id: { in: toDelete } } })
-    }
-
-    if (toArchive.length > 0) {
-      await tx.field.updateMany({
-        where: { id: { in: toArchive } },
-        data: { deletedAt: new Date() }
-      })
-    }
-
-    return {
-      archived: toArchive.map(id => ({ id, answerCount: answerCounts.get(id) ?? 0 })),
-      deleted: toDelete
-    }
-  })
+  const { archived, deleted } = await prisma.$transaction(tx =>
+    removeFields(tx, formId, requestedIds)
+  )
 
   // After the commit, never inside it (features/0049).
   await requestEmbed(formId, { allowEmpty: true })
@@ -369,10 +382,9 @@ formFieldsRouter.put('/:formId/fields/:fieldId', authenticate, asyncHandler(asyn
 // "once soft delete exists". It exists, and the explicitness did not: the
 // editor's confirmation never mentioned responses at all.
 //
-// The rule is now the bulk save's rule, and it is the same rule for the same
-// reason: a field holding answers is archived, a field holding none is really
-// deleted. Archiving both would leave a permanent row for every field placed
-// and discarded while designing a form (features/0044).
+// The rule is `removeFields`'s, shared with the bulk save. Archiving always would
+// leave a permanent row for every field placed and discarded while designing a
+// form nobody has opened yet (features/0044).
 formFieldsRouter.delete('/:formId/fields/:fieldId', authenticate, asyncHandler(async (req: AuthRequest, res, next) => {
   const formId = req.params.formId as string
   const fieldId = req.params.fieldId as string
@@ -382,26 +394,9 @@ formFieldsRouter.delete('/:formId/fields/:fieldId', authenticate, asyncHandler(a
   // see.
   await verifyFieldOwnership(req, formId, fieldId)
 
-  const { archived, answerCount } = await prisma.$transaction(async tx => {
-    // The lock goes **before** the count, exactly as in the bulk save above,
-    // and taking it afterwards restores the race in full. Inserting an `Answer`
-    // takes `FOR KEY SHARE` on the field it references, which conflicts with
-    // this: a submission arriving while we decide either lands first — and we
-    // see its answer, and archive — or waits until we commit and then fails its
-    // foreign key. Counting first leaves the window where a response is
-    // accepted with a 201 and its answer is cascaded away a moment later.
-    await tx.$queryRaw`SELECT id FROM "fields" WHERE id = ${fieldId} FOR UPDATE`
-
-    const answerCount = await tx.answer.count({ where: { fieldId } })
-
-    if (answerCount > 0) {
-      await tx.field.update({ where: { id: fieldId }, data: { deletedAt: new Date() } })
-      return { archived: true, answerCount }
-    }
-
-    await tx.field.delete({ where: { id: fieldId } })
-    return { archived: false, answerCount }
-  })
+  const removed = await prisma.$transaction(tx => removeFields(tx, formId, [fieldId]))
+  const archived = removed.archived.length > 0
+  const answerCount = removed.archived[0]?.answerCount ?? 0
 
   // **Outside the transaction, and that is not a style choice**
   // (features/0049). `embedFormFields` re-reads the fields through the global
@@ -471,9 +466,7 @@ formFieldsRouter.post('/:formId/fields/bulk', authenticate, asyncHandler(async (
   }
 
   const keptIds = new Set(payloadIds)
-  // Sorted so two concurrent saves on the same form take the row locks below
-  // in the same order and cannot deadlock each other.
-  const removedIds = [...liveIds].filter(id => !keptIds.has(id)).sort()
+  const removedIds = [...liveIds].filter(id => !keptIds.has(id))
 
   const archived = await prisma.$transaction(async tx => {
     for (const field of fieldsData) {
@@ -485,46 +478,7 @@ formFieldsRouter.post('/:formId/fields/bulk', authenticate, asyncHandler(async (
       }
     }
 
-    if (removedIds.length === 0) return []
-
-    // Lock the rows we are about to remove before asking whether they have
-    // answers. Inserting an answer takes a FOR KEY SHARE lock on the field it
-    // references, which conflicts with this: a response submitted while we
-    // decide either lands first — and we see its answer, and archive the
-    // field — or blocks until we commit. Without the lock, a submission that
-    // arrives between the count and the delete has its answer cascaded away,
-    // which is the whole class of bug this endpoint exists to not have.
-    await tx.$queryRaw`
-      SELECT id FROM "fields" WHERE id IN (${Prisma.join(removedIds)}) FOR UPDATE
-    `
-
-    // A removed field that holds answers is soft-deleted rather than deleted:
-    // `Answer.field` is `onDelete: Cascade`, so deleting the row would destroy
-    // responses the user never asked to throw away. Soft deletion keeps the
-    // historical column and its label in the responses table and the CSV.
-    const withAnswers = new Set(
-      (await tx.answer.findMany({
-        where: { fieldId: { in: removedIds } },
-        select: { fieldId: true },
-        distinct: ['fieldId']
-      })).map(a => a.fieldId)
-    )
-
-    const toArchive = removedIds.filter(id => withAnswers.has(id))
-    const toDelete = removedIds.filter(id => !withAnswers.has(id))
-
-    if (toDelete.length > 0) {
-      await tx.field.deleteMany({ where: { id: { in: toDelete } } })
-    }
-
-    if (toArchive.length > 0) {
-      await tx.field.updateMany({
-        where: { id: { in: toArchive } },
-        data: { deletedAt: new Date() }
-      })
-    }
-
-    return toArchive
+    return (await removeFields(tx, formId, removedIds)).archived.map(f => f.id)
   })
 
   const savedFields = await prisma.field.findMany({

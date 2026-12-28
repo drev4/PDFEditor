@@ -8,7 +8,7 @@ import { verifyFormOwnership, callerCanReachForm } from '../middleware/formOwner
 import { requireOrganizationId } from '../middleware/membership.js'
 import { assertCanPublishForm, isOverResponseLimit, mustShowBranding } from '../services/entitlements.js'
 import { pdfProcessor } from '../services/pdf-processor.js'
-import { exportResponsesToCSV } from '../services/csv-exporter.js'
+import { exportResponsesToCSV, hasAColumn } from '../services/csv-exporter.js'
 import { pdfFilenameFrom, signPdfUrl } from '../services/pdf-url.js'
 import { assertUploadBelongsTo } from '../services/uploads.js'
 import { pdfStorage } from '../services/pdf-storage.js'
@@ -365,8 +365,7 @@ formsRouter.delete('/:id', authenticate, asyncHandler(async (req: AuthRequest, r
 // GET /api/forms/public/:shareId - Get public form (no auth)
 formsRouter.get('/public/:shareId', asyncHandler(async (req, res, next) => {
   const form = await prisma.form.findUnique({
-    where: { shareId: req.params.shareId as string },
-    include: { fields: { where: { deletedAt: null }, orderBy: { order: 'asc' } } }
+    where: { shareId: req.params.shareId as string }
   })
 
   if (!form || form.status !== 'published') {
@@ -386,9 +385,16 @@ formsRouter.get('/public/:shareId', asyncHandler(async (req, res, next) => {
     throw new AppError(404, 'Form not found')
   }
 
+  // Counted **before** the fields are read, in that order: removing a field
+  // really deletes it only while this counter is zero, so a respondent never
+  // holds a question whose row is gone (features/0056).
   await prisma.form.update({
     where: { id: form.id },
     data: { viewCount: { increment: 1 } }
+  })
+  const fields = await prisma.field.findMany({
+    where: { formId: form.id, deletedAt: null },
+    orderBy: { order: 'asc' }
   })
 
   // `toApiForm` strips the owning organization and the creator from every
@@ -405,7 +411,7 @@ formsRouter.get('/public/:shareId', asyncHandler(async (req, res, next) => {
   // It does reveal paid-versus-not, which is unavoidable: the mark is visible.
   // It reveals no plan name, no limit, no usage and no organization.
   res.json({
-    form: toApiForm(form),
+    form: toApiForm({ ...form, fields }),
     showBranding: await mustShowBranding(form.organizationId),
     // What this respondent is about to have stored about them
     // (features/0032). It sits beside `showBranding` rather than being read off
@@ -446,7 +452,7 @@ formsRouter.get('/:id/responses', authenticate, asyncHandler(async (req: AuthReq
   // Archived fields are included deliberately: their answers are still in
   // these responses and would otherwise render as an unlabelled column.
   const fields = await prisma.field.findMany({
-    where: { formId: id },
+    where: { formId: id, ...hasAColumn },
     orderBy: { order: 'asc' }
   })
 
@@ -465,7 +471,7 @@ formsRouter.get('/:id/responses/export', authenticate, asyncHandler(async (req: 
   // its original label in the export, so historical rows stay readable.
   const form = await prisma.form.findFirst({
     where: { id, ...(await callerCanReachForm(req)) },
-    include: { fields: { orderBy: { order: 'asc' } } }
+    include: { fields: { where: hasAColumn, orderBy: { order: 'asc' } } }
   })
 
   if (!form) {

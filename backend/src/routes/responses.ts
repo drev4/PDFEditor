@@ -40,9 +40,10 @@ responsesRouter.post('/', responseRateLimit, asyncHandler(async (req: Request, r
       shareId
     },
     include: {
-      // Live fields only: an archived field must never be rendered on the
-      // public form, and must never be required for a submission.
-      fields: { where: { deletedAt: null } }
+      // Archived fields too: the author may have removed a question while this
+      // respondent had it on screen, and what they typed is kept
+      // (features/0056). It is never *required* — see below.
+      fields: true
     }
   })
 
@@ -55,7 +56,7 @@ responsesRouter.post('/', responseRateLimit, asyncHandler(async (req: Request, r
   }
 
   // Validate required fields are present
-  const requiredFields = form.fields.filter(f => f.required)
+  const requiredFields = form.fields.filter(f => f.required && !f.deletedAt)
   const missingFields: string[] = []
 
   for (const field of requiredFields) {
@@ -81,7 +82,7 @@ responsesRouter.post('/', responseRateLimit, asyncHandler(async (req: Request, r
     const value = answers[field.id]
 
     // Skip validation if field is not filled and not required
-    if (!value && !field.required) continue
+    if (!value && (!field.required || field.deletedAt)) continue
 
     // Type-specific validation
     switch (field.type) {

@@ -131,33 +131,32 @@ describe('Fields Routes', () => {
         formId: 'form-1',
         ...mockFieldData
       } as any)
-      prismaMock.$queryRaw.mockResolvedValue([{ id: 'field-1' }] as any)
+      // The row lock on the field, then the form's view counter.
+      prismaMock.$queryRaw.mockResolvedValue([{ id: 'field-1', view_count: 0 }] as any)
     })
 
     it('deletes a field that holds no answers', async () => {
-      prismaMock.answer.count.mockResolvedValue(0)
-      prismaMock.field.delete.mockResolvedValue({} as any)
+      prismaMock.answer.groupBy.mockResolvedValue([] as any)
 
       const res = await request(app)
         .delete('/api/forms/form-1/fields/field-1')
 
       expect(res.status).toBe(200)
       expect(res.body).toMatchObject({ message: 'Field deleted', archived: false, answerCount: 0 })
-      expect(prismaMock.field.delete).toHaveBeenCalledWith({ where: { id: 'field-1' } })
+      expect(prismaMock.field.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ['field-1'] } } })
     })
 
     it('archives a field that holds answers, and reports how many', async () => {
-      prismaMock.answer.count.mockResolvedValue(4)
-      prismaMock.field.update.mockResolvedValue({} as any)
+      prismaMock.answer.groupBy.mockResolvedValue([{ fieldId: 'field-1', _count: { _all: 4 } }] as any)
 
       const res = await request(app)
         .delete('/api/forms/form-1/fields/field-1')
 
       expect(res.status).toBe(200)
       expect(res.body).toMatchObject({ message: 'Field archived', archived: true, answerCount: 4 })
-      expect(prismaMock.field.delete).not.toHaveBeenCalled()
-      expect(prismaMock.field.update).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 'field-1' } })
+      expect(prismaMock.field.deleteMany).not.toHaveBeenCalled()
+      expect(prismaMock.field.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: { in: ['field-1'] } } })
       )
     })
   })
