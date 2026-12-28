@@ -41,6 +41,9 @@ updates:
         update-types:
           - minor
           - patch
+        # Its minors move the API version that `services/stripe.ts` pins, so
+        # they do not compile until somebody reads what changed.
+        exclude-patterns: ["stripe"]
       development-dependencies:
         dependency-type: development
         update-types:
