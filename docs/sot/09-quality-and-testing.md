@@ -82,7 +82,7 @@ npm run test:integration --workspace=backend   # or from the workspace
 - `DATABASE_URL` defaults to `postgresql://postgres:postgres@localhost:5432/vuepdf_test`. `tests/integration/global-setup.ts` creates it and applies pending migrations, so there is nothing to prepare.
 - `tests/integration/setup.ts` empties every table before each test (with `DELETE`: a `TRUNCATE` costs about 300 ms whatever the tables hold); `helpers.ts` builds users, tokens, forms, fields and responses.
 - Files run in parallel, and **each worker owns a database** (`vuepdf_test_w1`, `_w2`…) cloned from the migrated one at the start of the run. Two files sharing a database would wipe each other's rows.
-- CI runs it as its own job against a `postgres:16` service (`.github/workflows/test.yml`).
+- CI runs it as its own job against a `postgres:18` service (`.github/workflows/test.yml`).
 
 Put a test here when the assertion is about **what the database does**, and only then. Validation, status codes and ownership belong in the mocked suite, which is an order of magnitude faster.
 
