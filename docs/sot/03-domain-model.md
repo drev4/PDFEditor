@@ -122,7 +122,7 @@ Three properties of it are easy to get wrong.
 | `RefreshToken.user` → `User` | `Cascade` | Deleting a user deletes their sessions. Correct and uncontroversial: this table holds no customer-produced data, only credentials that are worthless once the account is gone. |
 | `Subscription.organization` → `Organization` | `Cascade` | Deleting an organization deletes its billing record. **This does not cancel anything at Stripe** — Stripe is a separate system and no cascade here can reach it. That is still true of the cascade, so [`features/0029`](../../features/0029-account-deletion-and-real-erasure.md) does the cancelling **above** it: `cancelSubscriptionsForOrganizations` in `services/stripe.ts` runs *before* the transaction, and a failure there abandons the deletion with a `502`. The ordering is the point — cancelling after the delete would leave a live subscription that no row in this database can name. Deleting an `organizations` row directly in the database still bills for ever. |
 | `StripeEvent` → *(nothing)* | — | **Has no relation at all, deliberately.** Tying it to an organization would mean deleting an organization deletes the record that its events were already processed, and a redelivery after that would be reprocessed as new. |
-| **`Answer.field` → `Field`** | **`Cascade`** | Deleting a field destroys every answer ever given to it, across all past responses. Two write paths can fire it and **neither does any more** — since [`features/0044`](../../features/0044-field-delete-archives-its-answers.md) both archive a field that holds answers, and both really delete one that holds none. See below. |
+| **`Answer.field` → `Field`** | **`Cascade`** | Deleting a field destroys every answer ever given to it, across all past responses. Two write paths can fire it and **neither does any more** — since [`features/0044`](../../features/0044-field-delete-archives-its-answers.md) both archive a field that holds answers, and since [`features/0056`](../../features/0056-late-answers-are-kept.md) also any field of a form that has been opened. See below. |
 
 ### What no cascade can reach: the stored document
 
@@ -138,12 +138,13 @@ A cascade deletes rows, and an uploaded PDF is not a row. Until [`features/0029`
 
 **Three call sites, not one, and deletion is only two of them.** `DELETE /api/forms/:id` and account deletion collect what the vanished rows referenced; since [`features/0046`](../../features/0046-editor-save-collects-the-replaced-document.md) `PUT /api/forms/:id` collects the document a **repoint** replaced — the editor's save uploads edited bytes and moves the form onto them, which before that left one abandoned object per save. The ordering rule matters more here than at a delete, because the row survives: collecting *before* the update finds the form still pointing at the old key, so `stillReferenced` answers `true` and nothing is removed — a silent no-op that looks like working code and passes any test that only asserts the save succeeded. Nothing beyond the current document is retained: the previous version is gone once the save commits, which is a deliberate refusal to grow a version history as a side effect of a collector.
 
-That last row is not wrong on its own; it is only ever as safe as the write paths that can trigger it. There are exactly two, and **they now agree**:
+That last row is not wrong on its own; it is only ever as safe as the write paths that can trigger it. There are three, and **they share one function**, `removeFields` in `routes/form-fields.ts`:
 
 | Write path | Behaviour | Answers |
 |---|---|---|
-| `POST /forms/:formId/fields/bulk` — the editor's save | A diff keyed on `Field.id`. A removed field that has answers is **soft-deleted**, never deleted. | Never destroyed |
-| `DELETE /forms/:formId/fields/:fieldId` — the individual delete | Same rule since [`features/0044`](../../features/0044-field-delete-archives-its-answers.md): archived when it holds answers, deleted when it holds none. | Never destroyed |
+| `POST /forms/:formId/fields/bulk` — the editor's save | A diff keyed on `Field.id`. A removed field that has answers, or whose form has been opened, is **soft-deleted**, never deleted. | Never destroyed |
+| `POST /forms/:formId/fields/delete` — a selection | Same rule | Never destroyed |
+| `DELETE /forms/:formId/fields/:fieldId` — the individual delete | Same rule since [`features/0044`](../../features/0044-field-delete-archives-its-answers.md) | Never destroyed |
 
 Three things about that agreement are worth keeping, because each of them is a way to get it wrong.
 
@@ -157,7 +158,7 @@ Three things about that agreement are worth keeping, because each of them is a w
 
 `Field.deletedAt` exists so that removing a question from a form does not destroy the answers already given to it.
 
-A field is **archived** (`deletedAt` set) by two code paths, which apply the same rule: the bulk save, when the field is absent from the payload *and* at least one `Answer` references it, and the individual `DELETE` since [`features/0044`](../../features/0044-field-delete-archives-its-answers.md). A removed field with no answers is hard-deleted by either, because there is nothing to protect.
+A field is **archived** (`deletedAt` set) by every removal when it holds answers **or its form has ever been opened** (`Form.viewCount > 0`). The second half is [`features/0056`](../../features/0056-late-answers-are-kept.md): a respondent may have the question on screen, and an answer typed into it is still accepted and stored against the archived row. `GET /forms/public/:shareId` counts the view *before* reading the fields, and `removeFields` locks the form row before reading the counter, so nobody can be shown a field that is then really deleted. A field nobody can have seen is hard-deleted, because there is nothing to protect.
 
 Who sees an archived field:
 
@@ -165,11 +166,12 @@ Who sees an archived field:
 |---|---|---|
 | `GET /forms/:id` (editor) | Hidden | The user removed it; it must not reappear |
 | `GET /forms/public/:shareId` | Hidden | Never rendered, never required |
-| `POST /responses` required-field check | Hidden | An archived field can never block a submission |
+| `POST /responses` required-field check | Hidden | An archived field is never required |
+| `POST /responses` answers | **Included** | A value sent for it is validated like any other and stored |
 | `_count.fields` on `GET /forms` | Hidden | Must not inflate the dashboard's field count |
 | `verifyFieldOwnership` (individual `PUT`/`DELETE`) | Hidden → `404` | Not editable; it is not in the editor |
-| `GET /forms/:id/responses` (`fields` in the payload) | **Included** | Its answers are in these responses and need a labelled column |
-| `GET /forms/:id/responses/export` (CSV) | **Included** | A historical row keeps its column and its original label |
+| `GET /forms/:id/responses` (`fields` in the payload) | **Included** when it holds answers | Its answers are in these responses and need a labelled column; one nobody answered would be an empty column |
+| `GET /forms/:id/responses/export` (CSV) | **Included** when it holds answers | A historical row keeps its column and its original label |
 | `scripts/migrate-existing-forms.ts` | Hidden | Re-embedding it would put it back on the PDF |
 | `GET /forms/:formId/fields/archived` | **The only ones** | The editor rail's Archived list — the one place an author can see what was kept ([`features/0045`](../../features/0045-archived-fields-are-visible-and-restorable.md)) |
 | `GET /organizations/export` | **Included**, with `archivedAt` | The export is the record of everything held |

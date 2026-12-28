@@ -1,4 +1,13 @@
-import type { Field, Form, Answer } from '@prisma/client'
+import type { Field, Form, Answer, Prisma } from '@prisma/client'
+
+/**
+ * Which fields get a column where responses are read: every live one, and an
+ * archived one that holds answers. An archived field nobody answered would only
+ * be an empty column (features/0056).
+ */
+export const hasAColumn = {
+  OR: [{ deletedAt: null }, { answers: { some: {} } }]
+} satisfies Prisma.FieldWhereInput
 
 interface ResponseWithAnswers {
   id: string

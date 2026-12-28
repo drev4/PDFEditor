@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { prisma } from '../../services/db.js'
 import { AppError } from '../../middleware/errorHandler.js'
 import { callerOrganizationId, type ApiKeyRequest } from '../../middleware/apiKeyAuth.js'
-import { exportResponsesToCSV } from '../../services/csv-exporter.js'
+import { exportResponsesToCSV, hasAColumn } from '../../services/csv-exporter.js'
 import { asyncHandler } from '../../middleware/asyncHandler.js'
 
 /**
@@ -207,7 +207,7 @@ v1FormsRouter.get('/:id/responses.csv', asyncHandler(async (req: ApiKeyRequest, 
 
   const form = await prisma.form.findFirst({
     where: { id: formId, organizationId },
-    include: { fields: { orderBy: { order: 'asc' } } }
+    include: { fields: { where: hasAColumn, orderBy: { order: 'asc' } } }
   })
 
   if (!form) throw new AppError(404, 'Form not found')
