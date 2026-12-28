@@ -221,7 +221,7 @@ v1FormsRouter.get('/:id/responses.csv', asyncHandler(async (req: ApiKeyRequest, 
   // The same exporter the SPA's download uses, so the two files cannot drift
   // apart. Deliberately not paginated: a partial export is a broken export,
   // and this is the endpoint somebody automates a nightly backup with.
-  const csv = exportResponsesToCSV(form, responses)
+  const csv = exportResponsesToCSV(form, responses, { forSpreadsheet: false })
 
   res.setHeader('Content-Type', 'text/csv; charset=utf-8')
   res.setHeader(

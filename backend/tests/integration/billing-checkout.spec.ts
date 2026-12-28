@@ -61,6 +61,8 @@ vi.mock('stripe', async () => {
 describe('concurrent checkout', () => {
   let authHeader: string
   let organizationId: string
+  let inFlight = 0
+  let mostInFlight = 0
 
   beforeEach(async () => {
     stripeCalls.createCustomer.mockReset()
@@ -74,10 +76,14 @@ describe('concurrent checkout', () => {
     organizationId = account.organization.id
 
     let created = 0
+    inFlight = 0
+    mostInFlight = 0
     stripeCalls.createCustomer.mockImplementation(async () => {
       created += 1
+      mostInFlight = Math.max(mostInFlight, ++inFlight)
       // A network round trip to Stripe. The window this test exists to close.
       await new Promise(resolve => setTimeout(resolve, 120))
+      inFlight -= 1
       return { id: `cus_concurrent_${created}` }
     })
 
@@ -196,12 +202,10 @@ describe('concurrent checkout', () => {
   it('does not serialise checkouts of different organizations behind each other', async () => {
     const other = await createUser()
 
-    const started = Date.now()
     await Promise.all([
       checkout(),
       request(app).post('/api/billing/checkout').set('Authorization', other.authHeader)
     ])
-    const elapsed = Date.now() - started
 
     // Two customers: these are different tenants and must not block each other.
     expect(stripeCalls.createCustomer).toHaveBeenCalledTimes(2)
@@ -209,6 +213,7 @@ describe('concurrent checkout', () => {
     // And they ran concurrently. A lock taken on something global rather than
     // on the organization would make every customer in the product queue behind
     // one slow Stripe call, which is a worse problem than the one being fixed.
-    expect(elapsed).toBeLessThan(240)
+    // Counted, not timed: a slow machine takes longer without queueing anything.
+    expect(mostInFlight).toBe(2)
   })
 })

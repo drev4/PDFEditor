@@ -8,7 +8,7 @@ Everything below is the state of the code on **2026-08-28**, read out of the sou
 
 | Aspect | Current implementation |
 |---|---|
-| Credential | Email plus password, minimum **6 characters**, no complexity or breach check |
+| Credential | Email plus password. A **new** password has 8 characters or more, at most 72 bytes (bcrypt ignores the rest) and is not one of a short list of the most used — `services/password.ts`, [`features/0057`](../../features/0057-security-review.md). Login never applies it, so older accounts stay reachable. No breach check. Addresses are stored in lower case |
 | Password storage | `bcrypt`, cost factor **10** |
 | Session | Two credentials. An **access token** — JWT, HS256, payload `{userId}`, lifetime `JWT_ACCESS_TTL`, default **15 minutes** — and a **refresh token**, 32 bytes of CSPRNG output stored as a SHA-256 in `refresh_tokens` with a **7-day** default lifetime |
 | Token transport | Access token in the `Authorization: Bearer` header. Refresh token in an `httpOnly`, `Secure`, `SameSite=Lax` cookie scoped to `Path=/api/auth` |
@@ -19,7 +19,7 @@ Everything below is the state of the code on **2026-08-28**, read out of the sou
 | CSRF | `POST /api/auth/refresh` and `POST /api/auth/logout` are the only cookie-authenticated routes and carry `middleware/csrf.ts`. Everything else authenticates with a header, which cannot be set cross-site, so it is not a CSRF target |
 | Authorization | **Tenancy.** A caller may act on a form when a `Membership` links them to the organization that owns it — `verifyFormOwnership` / `verifyFieldOwnership`, called per handler. `Form.createdByUserId` is provenance and is never an input. Membership is resolved from the database per request, **not** carried in the JWT: access tokens live 15 minutes and cannot be revoked, so a membership claim inside one would keep working for 15 minutes after someone was removed from an organization |
 | Roles | `owner \| admin \| member`, **enforced** ([`features/0010`](../../features/0010-member-invitations-and-role-enforcement.md)). `requireRole` in `middleware/membership.ts` is the only reader. `owner` invites anyone, changes roles, removes members; `admin` manages forms and invites `member`s; `member` manages forms. **An organization can never be left without an owner** — demoting or removing the last one is refused |
-| Lockout / throttling | Per-IP rate limits on `POST /api/auth/login` (failed attempts only), `POST /api/auth/register` and `POST /api/responses` — `middleware/rateLimit.ts`. **No account-level lockout**: a per-account limiter without an unlock path would let anyone lock a named user out by spamming their address, so it is deferred to S10 |
+| Lockout / throttling | Per-IP rate limits on `POST /api/auth/login` (failed attempts only), `POST /api/auth/register`, `POST /api/responses` and `GET /api/forms/public/:shareId`, and **per user** on `POST /api/upload` and `DELETE /api/account` (which asks for the password) — `middleware/rateLimit.ts`. **No account-level lockout**: a per-account limiter without an unlock path would let anyone lock a named user out by spamming their address, so it is deferred to S10 |
 | MFA / SSO | **None** |
 
 The startup guard in `app.ts` refuses to boot without `JWT_SECRET`, which is correct and worth keeping when new required configuration appears.
@@ -33,7 +33,7 @@ Anonymous internet
                                        and the shared code is missing or wrong
   ├── GET  /api/auth/registration      returns the registration mode, no auth, no throttle (argued below)
   ├── POST /api/responses              writes to the database, no auth, rate limited per IP
-  ├── GET  /api/forms/public/:shareId  reads a form, no auth, mutates viewCount, no throttle
+  ├── GET  /api/forms/public/:shareId  reads a form, no auth, mutates viewCount, rate limited per IP
   ├── GET  /uploads/pdfs/<sig>/<file>  reads one uploaded PDF, no auth, signature-gated, expiring, no throttle
   └── POST /api/billing/webhook        writes subscriptions and plans, no session,
                                        Stripe-signature-gated, RAW body, no throttle (argued below)
@@ -82,7 +82,7 @@ OUTBOUND — to addresses WE chose, and only when configured
 
 Two consequences of it being a bearer credential that lives in somebody's CI system: `lastUsedAt` exists so a forgotten key can be told from a live one before revoking it, and the `vpk_` marker exists so a leaked key is recognisable as *this product's* credential in a log or a repository scan.
 
-These are the whole external attack surface. Three of the four write paths are rate limited; the two read paths are not, which is a deliberate gap — a limit on `GET /api/forms/public/:shareId` has to be reconciled with `viewCount` (S11) and with legitimately popular forms, and the PDF route now requires a signature this service issued, which bounds who can call it at all.
+These are the whole external attack surface. Three of the four write paths are rate limited, and so is `GET /api/forms/public/:shareId` since [`features/0057`](../../features/0057-security-review.md) — 600 per 10 minutes and address, generous because a whole school may share one. The PDF route is not: it requires a signature this service issued, which bounds who can call it at all.
 
 **Author-supplied regex is compiled by RE2, and degrades to no constraint.** A `pattern` that the engine cannot compile — one stored before validation existed, or an engine that failed to load — is logged and treated as *no pattern constraint*, never thrown. Throwing would restore the 500 this fixed; rejecting would punish a respondent for the author's mistake. `pattern` is a formatting convenience that nothing downstream trusts, so unconstrained is the right degradation — but do not read the field as a guaranteed-enforced rule.
 
@@ -123,7 +123,7 @@ Severity is about impact on the product's ability to be sold and trusted, not CV
 | S7 | **Partly closed** ([`features/0032`](../../features/0032-respondent-notice-and-ip-collection.md)). `ipAddress` and `userAgent` are now stored only when the form's author turns `Form.collectsRespondentMetadata` on, which is **off by default**, and the public form carries a notice saying where the answers go and — only when true — that the address is recorded. **What is still open:** there is no retention limit (it needs a scheduler this codebase does not have), the addresses collected before this change are still stored, and a respondent still has no way to reach or erase their own answers. Whatever the form author asks for in the fields themselves — which in the target market means health, financial or employment data — is unchanged and is the author's basis, not ours. | **Medium** (legal: high) | `routes/responses.ts` · `routes/forms.ts` |
 | S8 | ~~**No account deletion and no data export.**~~ — **closed.** Erasure in [`features/0029`](../../features/0029-account-deletion-and-real-erasure.md) (`DELETE /api/account`) and portability in [`features/0030`](../../features/0030-account-data-export.md) (`GET /api/organizations/export`). Note what is still true: a **respondent** has no way to reach their own answers, which belongs with the respondent notice in S7 and is filed. | **Medium** (legal: high) | `routes/account.ts` · `services/organization-export.ts` |
 | S9 | **The error handler logs full error objects** with `console.error`, including whatever a Prisma error carries in its parameters. With no log redaction and no structured logging, secrets and PII can land in stdout. | **Medium** | `middleware/errorHandler.ts` |
-| S10 | **Weak password policy, no lockout, no breach check.** Six characters, unlimited attempts. | **Medium** | `routes/auth.ts` |
+| S10 | **No account-level lockout and no breach check.** The policy half is closed in [`features/0057`](../../features/0057-security-review.md): 8 characters and not one of the most used. | **Medium** | `routes/auth.ts` |
 | ~~S12~~ | ~~**`Form.pdfUrl` had no owner, so a share link was a capability to another tenant's document.**~~ **Resolved** ([`features/0039`](../../features/0039-uploads-belong-to-an-organization.md)). `createFormSchema` and `updateFormSchema` accepted any `z.string()` and `canonicalPdfUrl` validated shape alone — and **the filename is not a secret**: `signPdfUrl` puts it in the URL path and `GET /api/forms/public/:shareId` hands that to every respondent, because their browser has to fetch the document. So anyone ever sent a share link could create their own form on that key and be issued fresh signed URLs indefinitely, surviving the original being unpublished or deleted — S1's expiry defeated without forging anything. It ran backwards too: `collectOrphanDocuments` keeps a key while any surviving form references it, so the stranger's row **pinned the victim's document alive against the victim's own deletion request**, quietly falsifying S8's erasure. A `pdfUrl` must now name an `Upload` row owned by the acting organization. Note the rejection is one `400` for "not yours" and "does not exist" alike — two answers would be an enumeration oracle. | ~~High~~ | `backend/src/services/uploads.ts` |
 | S11 | **`viewCount` is incremented by any anonymous GET**, so the only usage metric the product has is trivially forgeable — and it is the kind of number a usage-based plan would eventually meter on. | **Low** | `routes/forms.ts` |
 
@@ -316,6 +316,18 @@ That row used to read *"Legitimate interest (anti-abuse) — but not documented,
 ## Roles and responsibilities
 
 For form responses the customer is the data controller and this product is the processor. That means the roadmap eventually needs a DPA, subprocessor list, breach-notification path and documented retention. None exists yet — and the subprocessor list is now overdue rather than hypothetical, because **Stripe is a subprocessor** as of [`features/0013`](../../features/0013-stripe-subscriptions.md). This is not premature for B2B — it is the second page of every procurement questionnaire.
+
+## The review of 2026-12-28
+
+[`features/0057`](../../features/0057-security-review.md) read every route, middleware and service that takes outside input. What it found and closed, each with a test that fails on the code before it:
+
+- **Races.** One refresh token presented by several requests at once was exchanged by all of them, which forked the session where reuse detection could not see it; two owners could demote each other and leave none. Both now decide inside the transaction that writes (`rotateRefreshToken`, `assertNotLastOwner`). The SPA takes a browser lock around the refresh, because two tabs share the cookie.
+- **Webhooks.** An endpoint answering more than 4 KB, or never finishing, kept its worker slot for ever — three of them stopped delivery for every customer. The address check also missed IPv6 spellings of private addresses (NAT64, 6to4, hexadecimal mapped); it is a `net.BlockList` of ranges now.
+- **Disclosure.** Login answered faster for an address with no account. The public form carried the whole row, view count and settings included; its body is written field by field.
+- **Our `500` for their mistake.** Broken JSON, a NUL character and a rejected upload answered `500` and were reported to error tracking. They are `4xx`.
+- **CSV.** The dashboard download prefixes `'` to a cell a spreadsheet would run. **`/api/v1` does not**: its reader is a program and the prefix would change a published contract, so an integration that writes those values into a spreadsheet has to do this itself.
+
+Checked and left as it was: `redirect` on the login screen cannot leave this origin, because vue-router prepends it.
 
 ## Rules for new code
 

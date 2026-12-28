@@ -171,6 +171,12 @@ export const KNOWN_VARIABLES: readonly string[] = [
   'RATE_LIMIT_RESPONSES_MAX',          // envInt tunable
   'RATE_LIMIT_EXPORT_WINDOW_MS',       // envInt tunable
   'RATE_LIMIT_EXPORT_MAX',             // envInt tunable
+  'RATE_LIMIT_UPLOAD_WINDOW_MS',       // envInt tunable
+  'RATE_LIMIT_UPLOAD_MAX',             // envInt tunable
+  'RATE_LIMIT_ACCOUNT_WINDOW_MS',      // envInt tunable
+  'RATE_LIMIT_ACCOUNT_MAX',            // envInt tunable
+  'RATE_LIMIT_PUBLIC_FORM_WINDOW_MS',  // envInt tunable
+  'RATE_LIMIT_PUBLIC_FORM_MAX',        // envInt tunable
   'TEST_REDIS_URL',                    // read by a spec, never by src
   'TEST_DATABASE_URL'                  // read by the integration harness, never by src
 ]

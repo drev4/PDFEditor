@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import https from 'https'
 import type { AddressInfo } from 'net'
-import { deliver } from '../src/services/webhook-egress.js'
+import { deliver, WEBHOOK_TIMEOUT_MS } from '../src/services/webhook-egress.js'
 
 /**
  * The DNS-rebinding defence, tested where it actually lives (features/0020).
@@ -46,6 +46,12 @@ describe('a delivery connects to the address that was checked', () => {
       req.on('data', chunk => { body += chunk })
       req.on('end', () => {
         received = { host: req.headers.host, body }
+        if (req.url === '/large') return void res.writeHead(200).end('x'.repeat(100_000))
+        if (req.url === '/drip') {
+          res.writeHead(200)
+          const drip = setInterval(() => res.write('x'), 200)
+          return void res.on('close', () => clearInterval(drip))
+        }
         res.writeHead(200).end('ok')
       })
     })
@@ -84,6 +90,25 @@ describe('a delivery connects to the address that was checked', () => {
     expect(received!.host).toContain('pinning.invalid')
     expect(JSON.parse(received!.body)).toEqual({ pinned: true })
   })
+
+  const hook = (path: string) => deliver({
+    target: {
+      url: new URL(`https://pinning.invalid:${port}${path}`),
+      addresses: [{ address: '127.0.0.1', family: 4 }]
+    },
+    body: '{}',
+    headers: {}
+  })
+
+  // Neither used to settle: the job stayed active for ever, and with three
+  // workers three of them stopped every customer's webhooks (features/0057).
+  it('settles when the answer is larger than it is willing to read', async () => {
+    expect(await hook('/large')).toMatchObject({ ok: true, status: 200 })
+  })
+
+  it('gives up on an endpoint that never finishes answering', async () => {
+    expect(await hook('/drip')).toMatchObject({ ok: false, status: null })
+  }, WEBHOOK_TIMEOUT_MS + 5000)
 
   it('reports a failure rather than throwing when the pinned address refuses', async () => {
     const result = await deliver({

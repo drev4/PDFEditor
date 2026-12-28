@@ -1,3 +1,4 @@
+import { publicFormRateLimit } from '../middleware/rateLimit.js'
 import { Router } from 'express'
 import { z } from 'zod'
 import { nanoid } from 'nanoid'
@@ -363,7 +364,7 @@ formsRouter.delete('/:id', authenticate, asyncHandler(async (req: AuthRequest, r
 }))
 
 // GET /api/forms/public/:shareId - Get public form (no auth)
-formsRouter.get('/public/:shareId', asyncHandler(async (req, res, next) => {
+formsRouter.get('/public/:shareId', publicFormRateLimit, asyncHandler(async (req, res, next) => {
   const form = await prisma.form.findUnique({
     where: { shareId: req.params.shareId as string }
   })
@@ -411,7 +412,17 @@ formsRouter.get('/public/:shareId', asyncHandler(async (req, res, next) => {
   // It does reveal paid-versus-not, which is unavoidable: the mark is visible.
   // It reveals no plan name, no limit, no usage and no organization.
   res.json({
-    form: toApiForm({ ...form, fields }),
+    // Named one by one: this goes to anybody holding the link, and the row also
+    // has the view count, the settings and the dates, which are the author's.
+    form: {
+      id: form.id,
+      shareId: form.shareId,
+      title: form.title,
+      description: form.description,
+      status: form.status,
+      pdfUrl: signPdfUrl(form.pdfUrl),
+      fields
+    },
     showBranding: await mustShowBranding(form.organizationId),
     // What this respondent is about to have stored about them
     // (features/0032). It sits beside `showBranding` rather than being read off
@@ -434,8 +445,9 @@ formsRouter.get('/public/:shareId', asyncHandler(async (req, res, next) => {
 // GET /api/forms/:id/responses - Get responses for a form
 formsRouter.get('/:id/responses', authenticate, asyncHandler(async (req: AuthRequest, res, next) => {
   const id = req.params.id as string
-  const limit = parseInt(req.query.limit as string) || 20
-  const offset = parseInt(req.query.offset as string) || 0
+  // Clamped: a negative one was a database error, and there was no upper bound.
+  const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 20, 1), 100)
+  const offset = Math.max(parseInt(req.query.offset as string) || 0, 0)
 
   await verifyFormOwnership(req, id)
 

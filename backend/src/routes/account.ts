@@ -1,3 +1,5 @@
+import { accountRateLimit } from '../middleware/rateLimit.js'
+import { lockOrganization } from '../services/entitlements.js'
 import { Router } from 'express'
 import { z } from 'zod'
 import bcrypt from 'bcrypt'
@@ -63,7 +65,7 @@ const deleteAccountSchema = z.object({
  * product tells the customer it has. That is a claim rather than a gap, which is
  * worse. The scheduler that would make D-021 real is filed in `docs/BACKLOG.md`.
  */
-accountRouter.delete('/', authenticate, asyncHandler(async (req: AuthRequest, res, next) => {
+accountRouter.delete('/', authenticate, accountRateLimit, asyncHandler(async (req: AuthRequest, res, next) => {
   const validation = deleteAccountSchema.safeParse(req.body)
   if (!validation.success) {
     throw new AppError(400, 'A password is required to delete an account')
@@ -148,6 +150,15 @@ accountRouter.delete('/', authenticate, asyncHandler(async (req: AuthRequest, re
   }
 
   await prisma.$transaction(async tx => {
+    // Counted again under the lock: somebody may have accepted an invitation
+    // since the check above, and their organization would go with this account.
+    for (const id of [...organizationIds].sort()) {
+      await lockOrganization(tx, id)
+      if (await tx.membership.count({ where: { organizationId: id } }) !== 1) {
+        throw new AppError(409, 'Somebody has just joined your organization. Nothing was deleted; please try again.')
+      }
+    }
+
     // The organizations first: each cascades its forms, fields, responses,
     // answers, counters, keys, endpoints and subscription row. Then the user,
     // which cascades the remaining memberships and every refresh token.

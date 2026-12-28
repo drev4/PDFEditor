@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import { api, ApiError, setAccessToken, getAccessToken } from './api'
+import { api, ApiError, setAccessToken, getAccessToken, refreshSession } from './api'
 
 describe('API Service', () => {
   beforeEach(() => {
@@ -150,6 +150,17 @@ describe('API Service', () => {
       expect(getAccessToken()).toBe('fresh-token')
       const replay = vi.mocked(fetch).mock.calls[2]
       expect((replay[1]?.headers as Record<string, string>).Authorization).toBe('Bearer fresh-token')
+    })
+
+    it('waits for its turn between tabs before refreshing', async () => {
+      const request = vi.fn((_name: string, run: () => Promise<Response>) => run())
+      vi.stubGlobal('navigator', { locks: { request } })
+      vi.mocked(fetch).mockResolvedValue({ ok: true, json: async () => ({ token: 't' }) } as Response)
+
+      await refreshSession()
+
+      expect(request).toHaveBeenCalledWith('vuepdf-refresh', expect.any(Function))
+      vi.unstubAllGlobals()
     })
 
     it('fires a single refresh for a burst of parallel 401s', async () => {

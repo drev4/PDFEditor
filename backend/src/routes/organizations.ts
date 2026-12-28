@@ -1,3 +1,5 @@
+import type { Prisma } from '@prisma/client'
+import { newPasswordSchema } from '../services/password.js'
 import { Router, Response } from 'express'
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
@@ -38,7 +40,7 @@ const roleSchema = z.object({
 const acceptSchema = z.object({
   token: z.string().min(1),
   // Only used when the invited address has no account yet.
-  password: z.string().min(6).optional(),
+  password: newPasswordSchema.optional(),
   name: z.string().optional()
 })
 
@@ -362,13 +364,14 @@ organizationsRouter.patch('/members/:userId', authenticate, asyncHandler(async (
   // far as this one is concerned.
   if (!target) throw new AppError(404, 'Member not found')
 
-  if (target.role === 'owner' && validation.data.role !== 'owner') {
-    await assertNotLastOwner(organizationId, userId, 'demote')
-  }
-
-  await prisma.membership.update({
-    where: { id: target.id },
-    data: { role: validation.data.role }
+  await prisma.$transaction(async tx => {
+    if (validation.data.role !== 'owner') {
+      await assertNotLastOwner(tx, organizationId, userId, 'demote')
+    }
+    await tx.membership.update({
+      where: { id: target.id },
+      data: { role: validation.data.role }
+    })
   })
 
   res.json({ member: { id: userId, role: validation.data.role } })
@@ -383,12 +386,13 @@ organizationsRouter.delete('/members/:userId', authenticate, asyncHandler(async 
 
   if (!target) throw new AppError(404, 'Member not found')
 
-  await assertNotLastOwner(organizationId, userId, 'remove')
-
   // Only the membership goes. The person keeps their account, and the forms
   // they created stay with the organization — `Form.createdByUserId` is
   // provenance, never ownership (features/0009).
-  await prisma.membership.delete({ where: { id: target.id } })
+  await prisma.$transaction(async tx => {
+    await assertNotLastOwner(tx, organizationId, userId, 'remove')
+    await tx.membership.delete({ where: { id: target.id } })
+  })
 
   res.status(204).send()
 }))
@@ -552,10 +556,7 @@ organizationsRouter.post('/invitations/accept', invitationRateLimit, asyncHandle
       data: { organizationId: invitation.organizationId, userId: user.id, role: invitation.role }
     })
 
-    await tx.invitation.update({
-      where: { id: invitation.id },
-      data: { acceptedAt: new Date() }
-    })
+    await spendInvitation(tx, invitation.id)
 
     return user
   })
@@ -575,13 +576,22 @@ organizationsRouter.post('/invitations/accept', invitationRateLimit, asyncHandle
   })
 }))
 
+/** Fails, undoing the join around it, if it was used or revoked meanwhile. */
+async function spendInvitation(tx: Prisma.TransactionClient, id: string) {
+  const { count } = await tx.invitation.updateMany({
+    where: { id, acceptedAt: null, revokedAt: null },
+    data: { acceptedAt: new Date() }
+  })
+  if (count === 0) throw new AppError(400, 'This invitation link is invalid or has expired.')
+}
+
 /** The signed-in user, if the request carries a usable access token. */
 async function callerFromHeader(req: AuthRequest) {
   const header = req.headers.authorization
   if (!header?.startsWith('Bearer ')) return null
 
   try {
-    const { userId } = jwt.verify(header.split(' ')[1]!, process.env.JWT_SECRET!) as {
+    const { userId } = jwt.verify(header.split(' ')[1]!, process.env.JWT_SECRET!, { algorithms: ['HS256'] }) as {
       userId: string
     }
     return await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true } })
@@ -622,7 +632,7 @@ async function joinOrganization(
       data: { activeOrganizationId: invitation.organizationId }
     })
 
-    await tx.invitation.update({ where: { id: invitation.id }, data: { acceptedAt: new Date() } })
+    await spendInvitation(tx, invitation.id)
   })
 }
 

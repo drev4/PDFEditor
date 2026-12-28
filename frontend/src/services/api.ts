@@ -65,12 +65,24 @@ class ApiError extends Error {
  */
 let refreshInFlight: Promise<boolean> | null = null
 
+/**
+ * The same problem between tabs, which share the cookie but not the variable
+ * above: reopening a browser with two of them presented one token twice. The
+ * second waits here and sends the cookie the first one left. Where the browser
+ * has no locks (plain HTTP) it goes ahead without waiting.
+ */
+function oneTabAtATime(refresh: () => Promise<Response>): Promise<Response> {
+  if (!globalThis.navigator?.locks) return refresh()
+  // Awaited because the DOM types give the callback's promise back unflattened.
+  return (async () => await navigator.locks.request('vuepdf-refresh', refresh))()
+}
+
 function refreshSession(): Promise<boolean> {
   if (!refreshInFlight) {
-    refreshInFlight = fetch(`${API_URL}/auth/refresh`, {
+    refreshInFlight = oneTabAtATime(() => fetch(`${API_URL}/auth/refresh`, {
       method: 'POST',
       credentials: 'include'
-    })
+    }))
       .then(async response => {
         if (!response.ok) {
           setAccessToken(null)

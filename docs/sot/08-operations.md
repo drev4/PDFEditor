@@ -51,6 +51,9 @@ Both workspaces ship a committed `.env.example`; the real `.env` files are gitig
 | `RATE_LIMIT_REFRESH_MAX` | no | `60` | Session refreshes per window per IP |
 | `RATE_LIMIT_EXPORT_MAX` | no | `5` | Organization exports per window, counted **per user** rather than per address — the route is authenticated, so the address is the wrong identity to spend |
 | `RATE_LIMIT_EXPORT_WINDOW_MS` | no | `3600000` (1 hour) | |
+| `RATE_LIMIT_UPLOAD_MAX` / `_WINDOW_MS` | no | `60` / `600000` (10 min) | PDF uploads, per user |
+| `RATE_LIMIT_ACCOUNT_MAX` / `_WINDOW_MS` | no | `10` / `900000` (15 min) | Failed attempts to delete an account, per user: it asks for the password |
+| `RATE_LIMIT_PUBLIC_FORM_MAX` / `_WINDOW_MS` | no | `600` / `600000` (10 min) | Reads of a public form, per IP |
 | `RATE_LIMIT_REFRESH_WINDOW_MS` | no | `900000` (15 min) | |
 | `PORT` | no | `3000` | |
 | `LOG_LEVEL` | no | `info` (`silent` under `NODE_ENV=test`) | `pino`'s level ([`features/0025`](../../features/0025-structured-logging.md)). `NODE_ENV=development` also switches the output to human-readable; anything else is one JSON object per line — see [Observability](#observability) |

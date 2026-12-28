@@ -101,12 +101,21 @@ export async function rotateRefreshToken(rawToken: string): Promise<RotateResult
   }
 
   const issued = await prisma.$transaction(async tx => {
-    await tx.refreshToken.update({
-      where: { id: existing.id },
+    // Conditional, because the check above is already out of date: two requests
+    // presenting the same token at once both passed it, and a stolen token
+    // became a second live session that reuse detection never saw.
+    const claimed = await tx.refreshToken.updateMany({
+      where: { id: existing.id, revokedAt: null },
       data: { revokedAt: new Date() }
     })
+    if (claimed.count === 0) return null
     return createInFamily(existing.userId, existing.family, tx as never)
   })
+
+  if (!issued) {
+    await revokeFamily(existing.family)
+    return { ok: false, reason: 'reused' }
+  }
 
   return { ok: true, userId: existing.userId, token: issued.token, expiresAt: issued.expiresAt }
 }

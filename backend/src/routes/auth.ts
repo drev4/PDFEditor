@@ -1,3 +1,5 @@
+import { normalizeEmail } from '../services/invitation.js'
+import { newPasswordSchema } from '../services/password.js'
 import { Router, Response } from 'express'
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
@@ -27,9 +29,23 @@ import { registrationMode, registrationIsClosed, codeMatches } from '../config/r
 
 export const authRouter = Router()
 
+/** A real hash, at the cost everything else uses, of a password nobody knows. */
+const NOBODYS_HASH = '$2b$10$qwjDo1/kwNsH0W7kfaCGSOg0g7HZCeMPcGPHaE3k4EwK.zt6qSZ2S'
+
+/**
+ * Addresses are stored in lower case, as invitations always did. Accounts from
+ * before that may not be, so the address as it was typed is tried as well.
+ */
+async function findUserByEmail(typed: string) {
+  const email = normalizeEmail(typed)
+  const user = await prisma.user.findUnique({ where: { email } })
+  if (user || email === typed) return user
+  return prisma.user.findUnique({ where: { email: typed } })
+}
+
 const registerSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(6),
+  password: newPasswordSchema,
   name: z.string().optional(),
   /**
    * The private beta's signup code (features/0033). Optional in the schema in
@@ -93,7 +109,8 @@ authRouter.post('/register', registerRateLimit, asyncHandler(async (req, res, ne
     })
   }
 
-  const { email, password, name, code } = validation.data
+  const { password, name, code } = validation.data
+  const email = normalizeEmail(validation.data.email)
 
   // Closed registration for the private beta (features/0033).
   //
@@ -117,7 +134,7 @@ authRouter.post('/register', registerRateLimit, asyncHandler(async (req, res, ne
     )
   }
 
-  const existingUser = await prisma.user.findUnique({ where: { email } })
+  const existingUser = await findUserByEmail(validation.data.email)
   if (existingUser) {
     throw new AppError(400, 'Email already registered')
   }
@@ -168,13 +185,11 @@ authRouter.post('/login', loginRateLimit, asyncHandler(async (req, res, next) =>
 
   const { email, password } = validation.data
 
-  const user = await prisma.user.findUnique({ where: { email } })
-  if (!user) {
-    throw new AppError(401, 'Invalid credentials')
-  }
-
-  const validPassword = await bcrypt.compare(password, user.passwordHash)
-  if (!validPassword) {
+  const user = await findUserByEmail(email)
+  // Compared even when there is nobody to compare with: answering at once for an
+  // unknown address told anybody with a clock which addresses have an account.
+  const validPassword = await bcrypt.compare(password, user?.passwordHash ?? NOBODYS_HASH)
+  if (!user || !validPassword) {
     throw new AppError(401, 'Invalid credentials')
   }
 

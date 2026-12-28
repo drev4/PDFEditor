@@ -53,7 +53,7 @@ function rateLimitClient(): Promise<Redis> {
  * limiter counts separately, so a burst of form submissions cannot consume
  * somebody's login budget (features/0018).
  */
-export type LimiterName = 'login' | 'register' | 'refresh' | 'invitation' | 'responses' | 'api' | 'export'
+export type LimiterName = 'login' | 'register' | 'refresh' | 'invitation' | 'responses' | 'api' | 'export' | 'upload' | 'account' | 'publicForm'
 
 interface LimiterConfig {
   /** Environment variable holding the window length, in milliseconds. */
@@ -77,7 +77,41 @@ interface LimiterConfig {
   keyBy?: (req: Request) => string
 }
 
+function byUser(req: Request): string {
+  const userId = (req as AuthRequest).userId
+  return userId ? `user:${userId}` : `ip:${ipKeyGenerator(req.ip ?? '')}`
+}
+
 const LIMITERS: Record<LimiterName, LimiterConfig> = {
+  // Each upload holds up to 10 MB in memory while it is parsed. By user, because
+  // it is an account that spends it and an office shares one address.
+  upload: {
+    windowEnv: 'RATE_LIMIT_UPLOAD_WINDOW_MS',
+    windowDefault: 10 * MINUTE,
+    limitEnv: 'RATE_LIMIT_UPLOAD_MAX',
+    limitDefault: 60,
+    keyBy: byUser,
+    message: 'Too many uploads. Please wait a few minutes and try again.'
+  },
+  // Deleting an account asks for the password again, which made it a second
+  // place to guess one, without the limit login has.
+  account: {
+    windowEnv: 'RATE_LIMIT_ACCOUNT_WINDOW_MS',
+    windowDefault: 15 * MINUTE,
+    limitEnv: 'RATE_LIMIT_ACCOUNT_MAX',
+    limitDefault: 10,
+    skipSuccessfulRequests: true,
+    keyBy: byUser,
+    message: 'Too many attempts. Please wait a few minutes and try again.'
+  },
+  // Generous on purpose: a whole school may open one form from one address.
+  publicForm: {
+    windowEnv: 'RATE_LIMIT_PUBLIC_FORM_WINDOW_MS',
+    windowDefault: 10 * MINUTE,
+    limitEnv: 'RATE_LIMIT_PUBLIC_FORM_MAX',
+    limitDefault: 600,
+    message: 'Too many requests from this address. Please try again in a few minutes.'
+  },
   /** `POST /api/auth/login` - brute force and credential stuffing. */
   login: {
     windowEnv: 'RATE_LIMIT_LOGIN_WINDOW_MS',
@@ -181,10 +215,7 @@ const LIMITERS: Record<LimiterName, LimiterConfig> = {
     windowDefault: 1 * HOUR,
     limitEnv: 'RATE_LIMIT_EXPORT_MAX',
     limitDefault: 5,
-    keyBy: (req: Request) => {
-      const userId = (req as AuthRequest).userId
-      return userId ? `user:${userId}` : `ip:${ipKeyGenerator(req.ip ?? '')}`
-    },
+    keyBy: byUser,
     message: 'Too many export requests. An export covers everything at once, so please wait before asking for another.'
   },
 
@@ -333,6 +364,9 @@ export const invitationRateLimit = buildRateLimiter('invitation')
 export const responseRateLimit = buildRateLimiter('responses')
 export const apiRateLimit = buildRateLimiter('api')
 export const exportRateLimit = buildRateLimiter('export')
+export const uploadRateLimit = buildRateLimiter('upload')
+export const accountRateLimit = buildRateLimiter('account')
+export const publicFormRateLimit = buildRateLimiter('publicForm')
 
 /**
  * Clears every limiter's hit counts. For tests only — the suites share one
