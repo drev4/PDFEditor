@@ -29,7 +29,7 @@
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:debug": "playwright test --debug",
     "pretest:all": "node scripts/check-node.mjs --native",
-    "test:all": "npm run test:frontend && npm run test:backend && npm run test:integration && npm run test:e2e",
+    "test:all": "node scripts/test-all.mjs",
     "pretest:coverage": "node scripts/check-node.mjs",
     "test:coverage": "npm run test:coverage --workspace=frontend && npm run test:coverage --workspace=backend",
     "pretest:coverage:frontend": "node scripts/check-node.mjs",

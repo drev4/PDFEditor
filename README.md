@@ -124,7 +124,7 @@ npm run dev:backend      # http://localhost:3000
 npm test                 # frontend unit tests
 npm run test:backend     # backend unit/integration tests
 npm run test:e2e         # Playwright E2E (requires the app running)
-npm run test:all         # everything
+npm run test:all         # every check, in parallel, one line each
 ```
 
 E2E setup details: [e2e/README.md](e2e/README.md).

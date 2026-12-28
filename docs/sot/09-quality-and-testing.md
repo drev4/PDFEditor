@@ -79,9 +79,9 @@ npm run test:integration --workspace=backend   # or from the workspace
 **One contract asserted in two workspaces.** `backend/tests/pdf-processor.spec.ts` and `frontend/src/utils/pdfFieldEmbedder.spec.ts` embed the *same* stored rectangle and assert the *same* PDF rectangle ([`features/0052`](../../features/0052-stored-positions-round-trip.md)). They are the only pair of specs in this repository deliberately coupled by their expected values, because they cover two implementations of one mapping: pinning each to itself is what let the browser's copy start dividing by the zoom. Change one and the other has to change with it.
 
 - Config: `backend/vitest.integration.config.ts`. Separate from `vitest.config.ts`, which excludes `tests/integration/**` so the mocked suite stays fast and database-free.
-- `DATABASE_URL` defaults to `postgresql://postgres:postgres@localhost:5432/vuepdf_test`. Create it once and apply migrations: `npm run db:migrate:deploy` with that URL.
-- `tests/integration/setup.ts` truncates every table before each test; `helpers.ts` builds users, tokens, forms, fields and responses.
-- Files run one at a time (`fileParallelism: false`) — they share one database.
+- `DATABASE_URL` defaults to `postgresql://postgres:postgres@localhost:5432/vuepdf_test`. `tests/integration/global-setup.ts` creates it and applies pending migrations, so there is nothing to prepare.
+- `tests/integration/setup.ts` empties every table before each test (with `DELETE`: a `TRUNCATE` costs about 300 ms whatever the tables hold); `helpers.ts` builds users, tokens, forms, fields and responses.
+- Files run in parallel, and **each worker owns a database** (`vuepdf_test_w1`, `_w2`…) cloned from the migrated one at the start of the run. Two files sharing a database would wipe each other's rows.
 - CI runs it as its own job against a `postgres:16` service (`.github/workflows/test.yml`).
 
 Put a test here when the assertion is about **what the database does**, and only then. Validation, status codes and ownership belong in the mocked suite, which is an order of magnitude faster.
@@ -130,7 +130,7 @@ Never inline a registration block again — that is what broke the suite for mon
 Verify independence, not just a green run:
 
 ```bash
-npm run test:e2e -- --workers=1     # the CI setting
+npm run test:e2e -- --workers=1     # serial
 npm run test:e2e                    # parallel
 npm run test:e2e                    # again, WITHOUT resetting the database
 npm run test:e2e -- --repeat-each=2 # order and state sensitivity
@@ -177,7 +177,6 @@ The last row is the remaining coverage gap of this kind: nothing verifies the ca
 | Gap | Consequence |
 |---|---|
 | **No ESLint at all.** The root `npm run lint` calls `--workspaces --if-present`, and no workspace defines a `lint` script. There is no `eslint.config.js` | The lint command silently succeeds while linting nothing, which is worse than having no command |
-| **No type check in CI.** `vue-tsc` and `tsc` only run inside builds, and CI never builds | Type errors reach `develop` |
 | **No PDF round-trip test** | Nothing verifies that embedded AcroForm positions match what the editor showed |
 | **Coverage collected but not enforced** | Coverage can fall silently; Codecov failures are ignored |
 | **Database-backed coverage is narrow** | Only the bulk save and archived-field visibility are covered. Form deletion, response submission and the `syncFieldsFromPDF` side effect still have no real-database test |
@@ -191,7 +190,7 @@ A change is done when all of these are true. This is the checklist the `ship-che
 
 1. The change does what its `features/` spec or issue said, and nothing else. Scope that grew is either removed or acknowledged in the PR description.
 2. **Tests were added at the level that would have caught the bug.** For a fix, that means a test that fails without the change — write it first and watch it fail.
-3. `npm run test:frontend`, `npm run test:backend`, `npm run test:integration` **and `npm run test:e2e`** pass. All of them, every time — a feature is not finished while any suite is red, including failures that predate the branch.
+3. `npm run test:frontend`, `npm run test:backend`, `npm run test:integration` **and `npm run test:e2e`** pass — `npm run test:all` runs them with the type checks, in parallel. All of them, every time — a feature is not finished while any suite is red, including failures that predate the branch.
 4. Type checking passes in both workspaces: `npm run build --workspace=frontend` and `npx tsc --noEmit` in `backend/`.
 5. The API contract is unchanged, or [06-api-reference.md](./06-api-reference.md) was updated **after re-reading the route file** (`api-contract-guard`).
 6. Schema changes carry a migration and an explicit written statement of the `onDelete` behaviour of every new relation ([03-domain-model.md](./03-domain-model.md)).
