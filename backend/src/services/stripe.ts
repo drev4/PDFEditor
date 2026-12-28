@@ -38,13 +38,13 @@ import { logger } from './logger.js'
  * *us* are serialised in the version of the webhook endpoint's own
  * configuration, or the account default when the endpoint pins none — and
  * `stripe listen` uses the account default unless given `--api-version`.
- * Verified on 2026-08-31: the test account sends `2026-08-26.dahlia` while this
- * constant says `basil`, and it worked only because the one field that had
+ * Verified on 2026-08-31: the test account sent `2026-08-26.dahlia` while this
+ * constant said `basil`, and it worked only because the one field that had
  * moved is read from the right place. `assertKnownApiVersion` below is what
  * makes the next such drift visible instead of silent; pinning the endpoint is
  * the other half, and it is configuration (docs/sot/08-operations.md).
  */
-const STRIPE_API_VERSION = '2025-08-27.basil' as const
+const STRIPE_API_VERSION = '2026-12-16.endive' as const
 
 let client: Stripe | null = null
 let clientKey: string | null = null
@@ -247,13 +247,20 @@ export interface SubscriptionState {
 /**
  * A `SubscriptionState` read off a Stripe subscription object.
  *
- * **`current_period_end` is on the subscription item, not the subscription**, in
- * API version `2025-08-27.basil`. Older integrations (and most tutorials) read
+ * **`current_period_end` is on the subscription item, not the subscription**,
+ * since API version `2025-03-31.basil`. Older integrations (and most tutorials) read
  * `subscription.current_period_end`, which is `undefined` here and would store
  * `null` for every customer without failing anything — a display bug that looks
  * like a Stripe outage. The earliest item period end is used, because with one
  * price there is exactly one item and with several the customer's period is the
  * first one to end.
+ *
+ * **A cancellation at the period end arrives in one of two shapes.** On a
+ * subscription in flexible billing mode, the default since `2025-09-30.clover`,
+ * Stripe's portal leaves `cancel_at_period_end` false and sets `cancel_at` to
+ * the end of the period. Reading only the flag tells a customer who cancelled
+ * that they are about to be renewed. A `cancel_at` beyond this period is a
+ * different thing: that subscription does renew first.
  *
  * The price is likewise read off the item. A subscription with no items is not
  * something Stripe produces, but it is typed as possible, so it degrades to
@@ -287,7 +294,8 @@ export function subscriptionStateFrom(
     status: subscription.status,
     priceId: items[0]?.price?.id ?? null,
     currentPeriodEnd: periodEnds.length ? new Date(Math.min(...periodEnds) * 1000) : null,
-    cancelAtPeriodEnd: subscription.cancel_at_period_end ?? false,
+    cancelAtPeriodEnd: subscription.cancel_at_period_end ||
+      (subscription.cancel_at !== null && subscription.cancel_at <= Math.max(...periodEnds)),
     quantity: typeof items[0]?.quantity === 'number' && items[0].quantity > 0 ? items[0].quantity : null
   }
 }
