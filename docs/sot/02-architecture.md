@@ -30,7 +30,7 @@ Orchestration is plain **npm workspaces**. The root `package.json` delegates eve
 | API | Express | `^4.21.2` |
 | ORM | Prisma + PostgreSQL. **Production is 18; local development and CI are 16** — see the backlog row on that gap | `@prisma/client ^6.2.1` |
 | Auth | `jsonwebtoken` + `bcrypt` | `^9.0.2`, `^5.1.1` |
-| Validation | Zod | `^3.24.1` |
+| Validation | Zod | `^4.6.7` |
 | Uploads | Multer (in memory) → `services/pdf-storage.ts` | `^2.0.2` |
 | Object storage | `@aws-sdk/client-s3`, only on the `s3` driver | `^3.1122.0` |
 | Public identifiers | nanoid | `^5.0.9` |

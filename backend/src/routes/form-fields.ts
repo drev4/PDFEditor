@@ -35,14 +35,18 @@ const createFieldSchema = z.object({
       if (value === undefined) return
       const check = checkPattern(value)
       if (!check.ok) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: check.reason })
+        ctx.addIssue({ code: 'custom', message: check.reason })
       }
     })
   }).optional(),
   order: z.number().default(0)
 })
 
-const updateFieldSchema = createFieldSchema.partial()
+// `required` and `order` are redeclared without their defaults: zod 4 applies a
+// default inside `.partial()`, so renaming a field would also reset both.
+const updateFieldSchema = createFieldSchema
+  .extend({ required: z.boolean(), order: z.number() })
+  .partial()
 
 // Only the bulk save accepts a client-supplied id: it is how the editor says
 // "this is the same field you already gave me an id for". `createFieldSchema`
@@ -95,7 +99,7 @@ const checkPatternSchema = z.object({
 formFieldsRouter.post('/fields/check-pattern', authenticate, asyncHandler(async (req: AuthRequest, res, next) => {
   const validation = checkPatternSchema.safeParse(req.body)
   if (!validation.success) {
-    return res.status(400).json({ error: 'Validation error', details: validation.error.errors })
+    return res.status(400).json({ error: 'Validation error', details: validation.error.issues })
   }
 
   const check = checkPattern(validation.data.pattern)
@@ -116,7 +120,7 @@ formFieldsRouter.post('/:formId/fields', authenticate, asyncHandler(async (req: 
   if (!validation.success) {
     return res.status(400).json({
       error: 'Validation error',
-      details: validation.error.errors
+      details: validation.error.issues
     })
   }
 
@@ -249,7 +253,7 @@ formFieldsRouter.post('/:formId/fields/delete', authenticate, asyncHandler(async
   if (!validation.success) {
     return res.status(400).json({
       error: 'Validation error',
-      details: validation.error.errors
+      details: validation.error.issues
     })
   }
 
@@ -339,7 +343,7 @@ formFieldsRouter.put('/:formId/fields/:fieldId', authenticate, asyncHandler(asyn
   if (!validation.success) {
     return res.status(400).json({
       error: 'Validation error',
-      details: validation.error.errors
+      details: validation.error.issues
     })
   }
 
@@ -433,7 +437,7 @@ formFieldsRouter.post('/:formId/fields/bulk', authenticate, asyncHandler(async (
   if (!validation.success) {
     return res.status(400).json({
       error: 'Validation error',
-      details: validation.error.errors
+      details: validation.error.issues
     })
   }
 

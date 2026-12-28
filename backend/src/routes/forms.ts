@@ -30,7 +30,7 @@ const updateFormSchema = z.object({
   description: z.string().optional(),
   status: z.enum(['draft', 'published', 'closed']).optional(),
   pdfUrl: z.string().optional(),
-  settings: z.record(z.unknown()).optional(),
+  settings: z.record(z.string(), z.unknown()).optional(),
   // An explicit field, deliberately not a key inside `settings` (features/0032).
   // `settings` is `z.record(z.unknown())` — an untyped blob this API accepts
   // from the client and validates in no way — and the flag deciding whether
@@ -103,7 +103,7 @@ formsRouter.post('/', authenticate, asyncHandler(async (req: AuthRequest, res, n
   if (!validation.success) {
     return res.status(400).json({
       error: 'Validation error',
-      details: validation.error.errors
+      details: validation.error.issues
     })
   }
 
@@ -220,7 +220,7 @@ formsRouter.put('/:id', authenticate, asyncHandler(async (req: AuthRequest, res,
   if (!validation.success) {
     return res.status(400).json({
       error: 'Validation error',
-      details: validation.error.errors
+      details: validation.error.issues
     })
   }
 

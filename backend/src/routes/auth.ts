@@ -89,7 +89,7 @@ authRouter.post('/register', registerRateLimit, asyncHandler(async (req, res, ne
   if (!validation.success) {
     return res.status(400).json({
       error: 'Validation error',
-      details: validation.error.errors
+      details: validation.error.issues
     })
   }
 
@@ -162,7 +162,7 @@ authRouter.post('/login', loginRateLimit, asyncHandler(async (req, res, next) =>
   if (!validation.success) {
     return res.status(400).json({
       error: 'Validation error',
-      details: validation.error.errors
+      details: validation.error.issues
     })
   }
 

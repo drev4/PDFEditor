@@ -83,7 +83,7 @@ billingRouter.post('/checkout', authenticate, asyncHandler(async (req: AuthReque
 
   const validation = checkoutSchema.safeParse(req.body ?? {})
   if (!validation.success) {
-    return res.status(400).json({ error: 'Validation error', details: validation.error.errors })
+    return res.status(400).json({ error: 'Validation error', details: validation.error.issues })
   }
 
   const planKey = validation.data.plan
