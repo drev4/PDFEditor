@@ -1,5 +1,7 @@
-import { definePreset } from '@primevue/themes'
-import Aura from '@primevue/themes/aura'
+import { definePreset } from '@primeuix/themes'
+// The `compat` variant keeps PrimeVue 4's spacing. Plain `aura` is a denser
+// PrimeVue 5 redesign.
+import Aura from '@primeuix/themes/aura-compat'
 
 /**
  * The DocAIFlow preset.
@@ -116,7 +118,26 @@ export const VuePDFPreset = definePreset(Aura, {
     },
   },
   semantic: {
-    primary: accentRamp,
+    primary: {
+      ...accentRamp,
+      color: '#3554d1',
+      contrastColor: '#ffffff',
+      hoverColor: '#2a45b8',
+      activeColor: '#2a45b8',
+    },
+    highlight: {
+      background: '#eef1fd',
+      focusBackground: '#eef1fd',
+      color: '#2a45b8',
+      focusColor: '#2a45b8',
+    },
+    surface: surfaceRamp,
+    text: {
+      color: '#191b21',
+      hoverColor: '#191b21',
+      mutedColor: '#6a6f7b',
+      hoverMutedColor: '#191b21',
+    },
     // 3px at 14% opacity — the focused-input ring drawn in the System artboard.
     focusRing: {
       width: '3px',
@@ -134,58 +155,31 @@ export const VuePDFPreset = definePreset(Aura, {
         offset: '0',
         shadow: 'none',
       },
+      background: '#ffffff',
+      disabledBackground: '#f4f5f7',
+      filledBackground: '#f4f5f7',
+      borderColor: '#d8dae1',
+      hoverBorderColor: '#9ba1ac',
+      focusBorderColor: '#3554d1',
+      invalidBorderColor: '#b02a30',
+      color: '#191b21',
+      disabledColor: '#b9bec7',
+      placeholderColor: '#9ba1ac',
+      invalidPlaceholderColor: '#c68a8d',
+      floatLabelColor: '#6a6f7b',
     },
     content: {
       borderRadius: '10px',
+      background: '#ffffff',
+      hoverBackground: '#f4f5f7',
+      borderColor: '#e7e8ec',
+      color: '#191b21',
+      hoverColor: '#191b21',
     },
     overlay: {
       select: { borderRadius: '7px' },
       popover: { borderRadius: '10px' },
       modal: { borderRadius: '10px' },
-    },
-    colorScheme: {
-      light: {
-        primary: {
-          color: '#3554d1',
-          contrastColor: '#ffffff',
-          hoverColor: '#2a45b8',
-          activeColor: '#2a45b8',
-        },
-        highlight: {
-          background: '#eef1fd',
-          focusBackground: '#eef1fd',
-          color: '#2a45b8',
-          focusColor: '#2a45b8',
-        },
-        surface: surfaceRamp,
-        text: {
-          color: '#191b21',
-          hoverColor: '#191b21',
-          mutedColor: '#6a6f7b',
-          hoverMutedColor: '#191b21',
-        },
-        content: {
-          background: '#ffffff',
-          hoverBackground: '#f4f5f7',
-          borderColor: '#e7e8ec',
-          color: '#191b21',
-          hoverColor: '#191b21',
-        },
-        formField: {
-          background: '#ffffff',
-          disabledBackground: '#f4f5f7',
-          filledBackground: '#f4f5f7',
-          borderColor: '#d8dae1',
-          hoverBorderColor: '#9ba1ac',
-          focusBorderColor: '#3554d1',
-          invalidBorderColor: '#b02a30',
-          color: '#191b21',
-          disabledColor: '#b9bec7',
-          placeholderColor: '#9ba1ac',
-          invalidPlaceholderColor: '#c68a8d',
-          floatLabelColor: '#6a6f7b',
-        },
-      },
     },
   },
 })

@@ -70,7 +70,7 @@
 
       <!-- Loading -->
       <div v-if="formsStore.loading && !formsStore.forms.length" class="flex flex-col items-center py-20">
-        <ProgressSpinner style="width: 30px; height: 30px" strokeWidth="4" />
+        <ProgressSpinner style="width: 30px; height: 30px" :strokeWidth="4" />
         <p class="mt-4 text-body text-muted">Loading your forms</p>
       </div>
 

@@ -17,7 +17,7 @@ openssl rand -base64 48   # JWT_SECRET
 openssl rand -base64 32   # WEBHOOK_SIGNING_KEY, only when outbound webhooks are enabled
 ```
 
-Do not commit `.env.deploy`. `VITE_API_URL` is compiled into the SPA and its CSP; changing it requires rebuilding the web image. Everything else is runtime configuration.
+Do not commit `.env.deploy`. `VITE_API_URL` and `VITE_PRIMEUI_LICENSE` are compiled into the SPA; changing either requires rebuilding the web image, which refuses to build without them. Everything else is runtime configuration.
 
 ## Release
 
@@ -38,7 +38,7 @@ For either Railway project, follow the service definition in
 1. Build the short-lived `Dockerfile.migrations` service and run it once with that environment's `DATABASE_URL`. A non-zero migration exits the release; do not deploy around it.
 2. Deploy or restart the worker from `Dockerfile.backend` with `node dist/worker.js` and confirm its log says it registered.
 3. Deploy the API from `Dockerfile.backend`. Do not attach the public custom domain until `/health/ready` returns `200` and reports an `ok` database and registered queue worker.
-4. Build the web service from `Dockerfile.frontend` in the same Railway project, with that project's `VITE_API_URL`. Attach its matching custom domain after `/healthz` returns `200`.
+4. Build the web service from `Dockerfile.frontend` in the same Railway project, with that project's `VITE_API_URL` and `VITE_PRIMEUI_LICENSE`. Attach its matching custom domain after `/healthz` returns `200`.
 
 Do not use Railway's API pre-deploy command for Prisma while the API image remains pruned: the command would not contain the Prisma CLI. The separate migration image is intentional.
 

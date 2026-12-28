@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-surface-sunken flex flex-col">
     <!-- Loading -->
     <div v-if="isLoading" class="flex flex-col items-center justify-center min-h-screen">
-      <ProgressSpinner style="width: 30px; height: 30px" strokeWidth="4" />
+      <ProgressSpinner style="width: 30px; height: 30px" :strokeWidth="4" />
       <p class="mt-4 text-body text-muted">Preparing the form</p>
     </div>
 
@@ -82,7 +82,7 @@
           v-if="loadingPdf"
           class="absolute inset-0 flex flex-col items-center justify-center bg-surface-sunken/80 z-20"
         >
-          <ProgressSpinner style="width: 30px; height: 30px" strokeWidth="4" />
+          <ProgressSpinner style="width: 30px; height: 30px" :strokeWidth="4" />
           <p class="mt-4 text-body text-muted">Loading the document</p>
         </div>
 

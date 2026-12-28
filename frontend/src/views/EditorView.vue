@@ -163,7 +163,7 @@
       class="fixed inset-0 bg-ink/40 flex items-center justify-center z-50"
     >
       <div class="bg-surface rounded-card border border-line shadow-menu px-8 py-7 text-center">
-        <ProgressSpinner style="width: 34px; height: 34px" strokeWidth="4" />
+        <ProgressSpinner style="width: 34px; height: 34px" :strokeWidth="4" />
         <p class="mt-5 text-body font-medium">Loading your PDF</p>
         <p class="text-meta text-muted mt-1">This takes a moment for a large file.</p>
       </div>
