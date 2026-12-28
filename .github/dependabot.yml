@@ -36,11 +36,18 @@ updates:
       # Majors included: Vitest and its plugins only work at the same version.
       vitest:
         patterns: ["vitest", "@vitest/*"]
+      # The same, and a major here can change what is collected about people:
+      # read its migration guide before merging it.
+      sentry:
+        patterns: ["@sentry/*"]
       production-dependencies:
         dependency-type: production
         update-types:
           - minor
           - patch
+        # Its minors move the API version that `services/stripe.ts` pins, so
+        # they do not compile until somebody reads what changed.
+        exclude-patterns: ["stripe"]
       development-dependencies:
         dependency-type: development
         update-types:
@@ -50,6 +57,10 @@ updates:
     # rather than left open because they fill the limit above, and then the
     # ordinary updates never get a pull request at all.
     ignore:
+      # The types have to describe the Node this project runs, which is moved by
+      # hand together with `.nvmrc`.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
       - dependency-name: pinia
         update-types: ['version-update:semver-major']
       - dependency-name: '@pinia/testing'

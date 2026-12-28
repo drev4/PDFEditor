@@ -1,4 +1,4 @@
-import type Stripe from 'stripe'
+import Stripe from 'stripe'
 
 /**
  * Webhook payloads for the billing suites.
@@ -14,7 +14,7 @@ import type Stripe from 'stripe'
  * as the Stripe SDK's own declaration** (`Stripe.Subscription`, `Stripe.Price`,
  * `Stripe.SubscriptionItem`) with no `as any` and no partial cast, and
  * **`npm run typecheck:tests` compiles this file** against the shape Stripe
- * publishes for API version `2025-08-27.basil` — the same declarations
+ * publishes for API version `2026-12-16.endive` — the same declarations
  * `services/stripe.ts` reads them with. A field that does not exist, or one
  * whose type is wrong, fails. That script exists because the build's tsconfig
  * covers `src/` only, so without it nothing checked these at all.
@@ -78,7 +78,7 @@ function price(id: string): Stripe.Price {
     // Deliberately present and deliberately never read. The amount is Stripe's;
     // nothing in this application stores or renders it (features/0013, trap 7).
     unit_amount: 1200,
-    unit_amount_decimal: '1200'
+    unit_amount_decimal: Stripe.Decimal.from('1200')
   }
 }
 
@@ -93,7 +93,7 @@ function plan(priceId: string): Stripe.Plan {
     object: 'plan',
     active: true,
     amount: 1200,
-    amount_decimal: '1200',
+    amount_decimal: Stripe.Decimal.from('1200'),
     billing_scheme: 'per_unit',
     created: NOW,
     currency: 'eur',
@@ -128,6 +128,7 @@ function item(priceId: string, periodEnd: number, quantity: number | undefined):
     tax_rates: [],
     current_period_end: periodEnd,
     current_period_start: NOW,
+    current_trial: null,
     discounts: [],
     metadata: {},
     price: price(priceId),
@@ -141,6 +142,8 @@ export interface SubscriptionOverrides {
   priceId?: string
   organizationId?: string | null
   cancelAtPeriodEnd?: boolean
+  /** How the portal cancels in flexible billing mode, with the flag left false. */
+  cancelAt?: number | null
   currentPeriodEnd?: number
   customer?: string
   id?: string
@@ -155,6 +158,7 @@ export function subscription(overrides: SubscriptionOverrides = {}): Stripe.Subs
     priceId = TEST_PRICE_PRO,
     organizationId = null,
     cancelAtPeriodEnd = false,
+    cancelAt = null,
     currentPeriodEnd = PERIOD_END,
     customer = TEST_CUSTOMER,
     id = TEST_SUBSCRIPTION
@@ -175,15 +179,17 @@ export function subscription(overrides: SubscriptionOverrides = {}): Stripe.Subs
     automatic_tax: { disabled_reason: null, enabled: false, liability: null },
     billing_cycle_anchor: NOW,
     billing_cycle_anchor_config: null,
-    billing_mode: { type: 'classic' },
+    billing_mode: { type: 'flexible', flexible: { proration_discounts: 'included' } },
+    billing_schedules: [],
     billing_thresholds: null,
-    cancel_at: null,
+    cancel_at: cancelAt,
     cancel_at_period_end: cancelAtPeriodEnd,
     canceled_at: null,
-    cancellation_details: { comment: null, feedback: null, reason: null },
+    cancellation_details: { comment: null, feedback: null, feedback_option: null, reason: null },
     collection_method: 'charge_automatically',
     created: NOW,
     currency: 'eur',
+    customer_account: null,
     days_until_due: null,
     default_payment_method: null,
     default_source: null,
@@ -191,7 +197,13 @@ export function subscription(overrides: SubscriptionOverrides = {}): Stripe.Subs
     description: null,
     discounts: [],
     ended_at: null,
-    invoice_settings: { account_tax_ids: null, issuer: { type: 'self' } },
+    invoice_settings: {
+      account_tax_ids: null,
+      custom_fields: null,
+      description: null,
+      footer: null,
+      issuer: { type: 'self' }
+    },
     items: {
       object: 'list',
       data: [subscriptionItem],
@@ -200,6 +212,7 @@ export function subscription(overrides: SubscriptionOverrides = {}): Stripe.Subs
     },
     latest_invoice: 'in_test_0013',
     livemode: false,
+    managed_payments: null,
     // Set by `subscription_data.metadata` on the Checkout Session, which is why
     // every later event can name the organization without a database lookup.
     metadata: organizationId ? { organizationId } : {},
@@ -220,7 +233,7 @@ export function subscription(overrides: SubscriptionOverrides = {}): Stripe.Subs
     test_clock: null,
     transfer_data: null,
     trial_end: null,
-    trial_settings: { end_behavior: { missing_payment_method: 'create_invoice' } },
+    trial_settings: { end_behavior: { billing_cycle_anchor: null, missing_payment_method: 'create_invoice' } },
     trial_start: null,
     customer
   }
@@ -249,7 +262,7 @@ export function subscriptionEvent(
   return {
     id: eventId,
     object: 'event',
-    api_version: '2025-08-27.basil',
+    api_version: '2026-12-16.endive',
     created: NOW,
     data: { object: data },
     livemode: false,
@@ -288,7 +301,7 @@ export function checkoutCompletedEvent(
   return {
     id: eventId,
     object: 'event',
-    api_version: '2025-08-27.basil',
+    api_version: '2026-12-16.endive',
     created: NOW,
     data: { object: session },
     livemode: false,

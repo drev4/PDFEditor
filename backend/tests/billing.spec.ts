@@ -189,7 +189,7 @@ describe('stripe billing', () => {
 
   describe('reading a subscription object', () => {
     it('takes the period end from the subscription item, not the subscription', () => {
-      // In API version 2025-08-27.basil `current_period_end` moved onto the
+      // In API version 2025-03-31.basil `current_period_end` moved onto the
       // item. Reading it off the subscription yields `undefined` and stores
       // `null` for every customer, failing nothing.
       const state = subscriptionStateFrom('org-1', subscription({ currentPeriodEnd: 1769904000 }))
@@ -198,6 +198,19 @@ describe('stripe billing', () => {
       expect(state.priceId).toBe(TEST_PRICE_PRO)
       expect(state.stripeCustomerId).toBe(TEST_CUSTOMER)
       expect(state.status).toBe('active')
+    })
+
+    const PERIOD_END = 1769904000
+
+    it.each([
+      ['the flag, in classic billing mode', { cancelAtPeriodEnd: true, cancelAt: PERIOD_END }, true],
+      ['only a date, in flexible billing mode', { cancelAt: PERIOD_END }, true],
+      ['a date after the next renewal', { cancelAt: PERIOD_END + 1 }, false],
+      ['nothing', {}, false]
+    ])('reads a cancellation sent as %s', (_label, overrides, expected) => {
+      const state = subscriptionStateFrom('org-1', subscription({ currentPeriodEnd: PERIOD_END, ...overrides }))
+
+      expect(state.cancelAtPeriodEnd).toBe(expected)
     })
 
     it('reads the seat quantity off the item', () => {
@@ -608,7 +621,7 @@ describe('stripe billing', () => {
     it('says nothing when the version matches', () => {
       const logged = vi.spyOn(logger, 'error').mockImplementation(() => {})
 
-      expect(assertKnownApiVersion('2025-08-27.basil')).toBe(true)
+      expect(assertKnownApiVersion('2026-12-16.endive')).toBe(true)
       expect(logged).not.toHaveBeenCalled()
     })
 
@@ -619,7 +632,7 @@ describe('stripe billing', () => {
 
       const message = String(logged.mock.calls[0]?.[0])
       expect(message).toContain('2026-08-26.dahlia')
-      expect(message).toContain('2025-08-27.basil')
+      expect(message).toContain('2026-12-16.endive')
     })
 
     it('complains once per version, not once per event', () => {

@@ -88,7 +88,8 @@ describe('SPA error tracking', () => {
       // A fetch URL here carries a shareId; a console line carries anything.
       expect(options.defaultIntegrations).toBe(false)
       expect(options.integrations).toEqual([])
-      expect(options.sendDefaultPii).toBe(false)
+      // On by default since Sentry 11. It makes their server record the IP.
+      expect(options.dataCollection).toMatchObject({ userInfo: false, httpBodies: [] })
       // Session Replay would record a respondent typing their answers in. It
       // is off because it is never switched on: no replay integration, and
       // neither sample rate is set to anything.

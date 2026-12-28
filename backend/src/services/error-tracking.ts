@@ -109,9 +109,23 @@ export function initErrorTracking(role: 'api' | 'worker'): void {
       // put there — no request data, no breadcrumbs, no auto-instrumentation.
       defaultIntegrations: false,
       integrations: [],
-      // Off explicitly rather than by default, because the default has changed
-      // between major versions of this SDK before.
-      sendDefaultPii: false,
+      // Off explicitly, because since version 11 the SDK collects all of this
+      // by default. `satisfies` makes the build fail when an update adds a
+      // category, so each one is a decision.
+      dataCollection: {
+        userInfo: false,
+        cookies: false,
+        httpHeaders: { request: false, response: false },
+        httpBodies: [],
+        urlQueryParams: false,
+        graphQL: { document: false, variables: false },
+        genAI: { inputs: false, outputs: false },
+        mcp: { inputs: false, outputs: false },
+        databaseQueryData: false,
+        queues: false,
+        stackFrameVariables: false,
+        frameContextLines: 0
+      } satisfies Sentry.ExhaustiveDataCollection,
       environment: process.env.NODE_ENV?.trim() || 'unknown',
       // The backstop, not the mechanism.
       //
