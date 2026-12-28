@@ -33,6 +33,9 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     groups:
+      # Majors included: Vitest and its plugins only work at the same version.
+      vitest:
+        patterns: ["vitest", "@vitest/*"]
       production-dependencies:
         dependency-type: production
         update-types:
