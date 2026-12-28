@@ -27,6 +27,7 @@ updates:
   - package-ecosystem: npm
     directory: /
     # The root lockfile covers both workspaces, so one entry is the whole tree.
+    target-branch: develop
     schedule:
       interval: weekly
       day: monday
@@ -42,6 +43,20 @@ updates:
         update-types:
           - minor
           - patch
+    # Decided against for now, each with its row in docs/BACKLOG.md. Ignored
+    # rather than left open because they fill the limit above, and then the
+    # ordinary updates never get a pull request at all.
+    ignore:
+      - dependency-name: primevue
+        update-types: ['version-update:semver-major']
+      - dependency-name: pinia
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@pinia/testing'
+        update-types: ['version-update:semver-major']
+      - dependency-name: prisma
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@prisma/client'
+        update-types: ['version-update:semver-major']
     # Majors arrive as their own pull request rather than inside a group: the
     # two that mattered here (`bcrypt`, and the `pdfjs-dist` one still filed)
     # each needed their own reasoning and their own test.
@@ -54,15 +69,25 @@ updates:
     # `node:22-bookworm`, `node:22-bookworm-slim` and an Nginx base. A base
     # image with an unpatched OS package is the half of the supply chain that
     # `npm audit` cannot see at all.
+    target-branch: develop
     schedule:
       interval: weekly
       day: monday
     open-pull-requests-limit: 3
+    ignore:
+      # Node moves with `.nvmrc` and `engines`, by hand and to an LTS: an odd
+      # major is never one, and `re2` refuses to install on it.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+      # Even minors are nginx's stable line, odd ones its mainline.
+      - dependency-name: nginx
+        update-types: ['version-update:semver-minor']
     labels:
       - dependencies
 
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: monthly
     open-pull-requests-limit: 3
