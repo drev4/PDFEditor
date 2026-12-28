@@ -347,8 +347,8 @@ describe('stripe subscriptions', () => {
         subscription({ organizationId })
       ) as Stripe.Event & { api_version: string }
 
-      // What the account actually sends today: newer than the version
-      // `services/stripe.ts` pins. Verified live on 2026-08-31.
+      // What the test account sent on 2026-08-31: not the version
+      // `services/stripe.ts` pins.
       event.api_version = '2026-08-26.dahlia'
 
       const response = await deliver(event)
@@ -372,7 +372,7 @@ describe('stripe subscriptions', () => {
       const event = {
         id: nextEventId(),
         object: 'event',
-        api_version: '2025-08-27.basil',
+        api_version: '2026-12-16.endive',
         created: 1767225600,
         data: { object: { id: 'in_test', object: 'invoice' } },
         livemode: false,
