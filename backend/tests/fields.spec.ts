@@ -97,6 +97,11 @@ describe('Fields Routes', () => {
 
       expect(res.status).toBe(200)
       expect(res.body.field.label).toBe('Updated Field')
+      // Only what was sent. A schema default leaking in here would silently make
+      // the field optional and move it to the top.
+      expect(prismaMock.field.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { label: 'Updated Field' } })
+      )
     })
 
     it('should return 404 if field not found', async () => {

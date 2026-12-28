@@ -371,10 +371,10 @@ The SaaS schema changes in [10-saas-roadmap.md](./10-saas-roadmap.md) — `Organ
 `.github/workflows/test.yml`, on push and PR to `main` and `develop`. Every job takes its Node version from **`.nvmrc`** via `node-version-file` — the version is written in exactly one place. A superseded run is cancelled (`concurrency` with `cancel-in-progress`).
 
 - **`unit-tests`** — `npm ci`, `npm run check:node`, then **type check and build both workspaces** (`npm run build --workspace=frontend`, which runs `vue-tsc`, and `tsc --noEmit --project backend/tsconfig.json`), then the frontend and backend suites with coverage, uploaded to Codecov (`fail_ci_if_error: false`) and archived.
-- **`integration-tests`** — `needs: unit-tests`. A `postgres:16` service, `npm ci`, **`prisma generate`**, `prisma migrate deploy`, `npm run test:integration --workspace=backend`. See [09-quality-and-testing.md](./09-quality-and-testing.md#backend-database-backed-tests).
-- **`e2e-tests`** — `needs: unit-tests`. A `postgres:16` service, `npm ci`, **`prisma generate`**, cached Chromium, `prisma migrate deploy`, `npm run test:e2e`, Playwright report archived.
+- **`integration-tests`** — a `postgres:16` service, `npm ci`, **`prisma generate`**, `npm run test:integration --workspace=backend`, which applies the migrations itself. See [09-quality-and-testing.md](./09-quality-and-testing.md#backend-database-backed-tests).
+- **`e2e-tests`** — a `postgres:16` service, `npm ci`, **`prisma generate`**, cached Chromium, `prisma migrate deploy`, `npm run test:e2e`, Playwright report archived.
 
-Both database jobs are gated on `unit-tests`, because neither can pass when the cheap suites are already failing, and both take minutes.
+No job waits for another: gating the database jobs on `unit-tests` added its whole duration to every green run to save runner minutes on a red one.
 
 ### `prisma generate` is not optional, and is not automatic
 

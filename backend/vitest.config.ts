@@ -64,9 +64,12 @@ export default defineConfig({
             REGISTRATION_MODE: 'open',
         },
         setupFiles: ['./tests/setup.ts'],
+        // Two specs start a child process or load the Sentry SDK, which takes
+        // longer than the default 5s when other suites share the machine.
+        testTimeout: 30000,
         coverage: {
             provider: 'v8',
-            reporter: ['text', 'json', 'html', 'lcov'],
+            reporter: ['text-summary', 'json', 'html', 'lcov'],
             exclude: [
                 'node_modules/',
                 'tests/',

@@ -97,7 +97,7 @@ const activeSchema = z.object({
 organizationsRouter.post('/active', authenticate, asyncHandler(async (req: AuthRequest, res, next) => {
   const validation = activeSchema.safeParse(req.body)
   if (!validation.success) {
-    return res.status(400).json({ error: 'Validation error', details: validation.error.errors })
+    return res.status(400).json({ error: 'Validation error', details: validation.error.issues })
   }
 
   const { organizationId } = validation.data
@@ -352,7 +352,7 @@ organizationsRouter.patch('/members/:userId', authenticate, asyncHandler(async (
 
   const validation = roleSchema.safeParse(req.body)
   if (!validation.success) {
-    return res.status(400).json({ error: 'Validation error', details: validation.error.errors })
+    return res.status(400).json({ error: 'Validation error', details: validation.error.issues })
   }
 
   const userId = req.params.userId as string
@@ -414,7 +414,7 @@ organizationsRouter.post('/invitations', authenticate, asyncHandler(async (req: 
 
   const validation = inviteSchema.safeParse(req.body)
   if (!validation.success) {
-    return res.status(400).json({ error: 'Validation error', details: validation.error.errors })
+    return res.status(400).json({ error: 'Validation error', details: validation.error.issues })
   }
 
   const { role } = validation.data
@@ -498,7 +498,7 @@ organizationsRouter.delete('/invitations/:id', authenticate, asyncHandler(async 
 organizationsRouter.post('/invitations/accept', invitationRateLimit, asyncHandler(async (req: AuthRequest, res, next) => {
   const validation = acceptSchema.safeParse(req.body)
   if (!validation.success) {
-    return res.status(400).json({ error: 'Validation error', details: validation.error.errors })
+    return res.status(400).json({ error: 'Validation error', details: validation.error.issues })
   }
 
   const { token, password, name } = validation.data
@@ -666,7 +666,7 @@ organizationsRouter.post('/api-keys', authenticate, asyncHandler(async (req: Aut
 
   const validation = apiKeySchema.safeParse(req.body)
   if (!validation.success) {
-    return res.status(400).json({ error: 'Validation error', details: validation.error.errors })
+    return res.status(400).json({ error: 'Validation error', details: validation.error.issues })
   }
 
   // After the role check and before anything is written. `402` is a plan
@@ -859,7 +859,7 @@ organizationsRouter.post('/webhooks', authenticate, asyncHandler(async (req: Aut
 
   const validation = webhookSchema.safeParse(req.body)
   if (!validation.success) {
-    return res.status(400).json({ error: 'Validation error', details: validation.error.errors })
+    return res.status(400).json({ error: 'Validation error', details: validation.error.issues })
   }
 
   assertWebhooksConfigured()
