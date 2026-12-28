@@ -24,7 +24,7 @@ Orchestration is plain **npm workspaces**. The root `package.json` delegates eve
 | Frontend framework | Vue 3, Composition API, TypeScript | `vue ^3.5.22` |
 | Frontend build | Vite | `^8.4.6` |
 | State | Pinia + `pinia-plugin-persistedstate` | `pinia ^3.0.3`, plugin `^4.5.0` |
-| UI | PrimeVue + Tailwind CSS | `primevue ^5.0.6` (needs a licence key, see [08-operations](./08-operations.md)), `primeicons ^7.0.0`, `tailwindcss ^3.4.18` |
+| UI | PrimeVue + Tailwind CSS | `primevue ^5.0.6` (needs a licence key, see [08-operations](./08-operations.md)), `primeicons ^7.0.0`, `tailwindcss ^4.3.5` |
 | PDF rendering (browser) | PDF.js | `pdfjs-dist ^5.4.296` |
 | PDF manipulation (both sides) | pdf-lib | `^1.17.1` |
 | API | Express | `^4.21.2` |

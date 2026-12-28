@@ -57,7 +57,7 @@ const surfaceRamp = {
 // Aura's `severity` props read these primitives directly, so until they were
 // replaced every success, info, warn and danger button, toast and message came
 // out in stock Tailwind colours. 50 and 500 are the canvas's `soft` and base
-// status values (tailwind.config.cjs); the rest are interpolated.
+// status values (style.css); the rest are interpolated.
 const publishedRamp = {
   50: '#e8f4ee',
   100: '#d3e9de',

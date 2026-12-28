@@ -2,7 +2,7 @@
   <!-- The document's own bar: what it is called, whether it is saved, and the
        two things to do with it. -->
   <div class="contents">
-    <div class="flex items-center gap-2 min-w-0 flex-grow">
+    <div class="flex items-center gap-2 min-w-0 grow">
       <input
         v-if="currentForm"
         v-model="title"
@@ -20,7 +20,7 @@
 
       <span
         v-if="currentForm"
-        class="pill hidden md:inline-flex flex-shrink-0"
+        class="pill hidden md:inline-flex shrink-0"
         :class="isPublished ? 'bg-published-soft text-published' : 'bg-neutral-soft text-neutral'"
         data-testid="form-status"
       >
@@ -29,7 +29,7 @@
       </span>
 
       <span
-        class="hidden sm:inline text-mono whitespace-nowrap flex-shrink-0"
+        class="hidden sm:inline text-mono whitespace-nowrap shrink-0"
         :class="hasUnsavedWork ? 'text-limit' : 'text-faint'"
         role="status"
         data-testid="save-state"
@@ -186,12 +186,12 @@ const setStatus = async (formId: string, status: 'published' | 'draft') => {
 }
 
 .title-input:hover {
-  border-color: theme('colors.line.DEFAULT');
+  border-color: var(--color-line);
 }
 
 .title-input:focus {
-  border-color: theme('colors.accent.DEFAULT');
-  box-shadow: theme('boxShadow.focus');
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-focus);
 }
 
 .bar-button {
@@ -201,35 +201,35 @@ const setStatus = async (formId: string, status: 'published' | 'draft') => {
   gap: 6px;
   height: 32px;
   padding: 0 12px;
-  border: 1px solid theme('colors.line.DEFAULT');
+  border: 1px solid var(--color-line);
   border-radius: 7px;
   font-size: 13px;
   font-weight: 500;
-  color: theme('colors.ink');
+  color: var(--color-ink);
   flex-shrink: 0;
   transition: background-color 0.15s;
 }
 
 .bar-button:hover:not(:disabled) {
-  background: theme('colors.surface.sunken');
+  background: var(--color-surface-sunken);
 }
 
 .bar-button:focus-visible {
   outline: none;
-  box-shadow: theme('boxShadow.focus');
+  box-shadow: var(--shadow-focus);
 }
 
 .bar-button:disabled {
-  color: theme('colors.disabled');
+  color: var(--color-disabled);
 }
 
 .bar-button-primary:not(:disabled) {
-  border-color: theme('colors.accent.DEFAULT');
-  background: theme('colors.accent.DEFAULT');
+  border-color: var(--color-accent);
+  background: var(--color-accent);
   color: #ffffff;
 }
 
 .bar-button-primary:hover:not(:disabled) {
-  background: theme('colors.accent.pressed');
+  background: var(--color-accent-pressed);
 }
 </style>

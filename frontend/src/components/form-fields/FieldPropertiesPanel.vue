@@ -106,7 +106,7 @@
             v-model="fieldName"
             type="text"
             spellcheck="false"
-            class="text-field font-mono !text-mono"
+            class="text-field font-mono text-mono!"
             @input="updateField"
           />
           <p class="mt-1.5 text-micro text-faint">Identifies the field inside the PDF.</p>
@@ -121,7 +121,7 @@
                 type="text"
                 :aria-label="`Option ${index + 1}`"
                 :placeholder="`Option ${index + 1}`"
-                class="text-field !mt-0"
+                class="text-field mt-0!"
                 @input="updateField"
               />
               <button type="button" class="icon-button icon-button-danger" :aria-label="`Remove option ${index + 1}`" @click="removeOption(index)">
@@ -163,8 +163,8 @@
             autocapitalize="off"
             autocorrect="off"
             data-testid="field-pattern-input"
-            class="text-field font-mono !text-mono"
-            :class="{ '!border-danger': patternState === 'invalid' }"
+            class="text-field font-mono text-mono!"
+            :class="{ 'border-danger!': patternState === 'invalid' }"
             @input="onPatternInput"
           />
 
@@ -821,7 +821,7 @@ const confirmRemoveField = async () => {
   height: 44px;
   flex-shrink: 0;
   padding: 0 10px 0 16px;
-  border-bottom: 1px solid theme('colors.line.DEFAULT');
+  border-bottom: 1px solid var(--color-line);
 }
 
 .panel-title {
@@ -857,7 +857,7 @@ const confirmRemoveField = async () => {
   height: 28px;
   flex-shrink: 0;
   border-radius: 6px;
-  color: theme('colors.faint');
+  color: var(--color-faint);
   transition: background-color 0.15s, color 0.15s;
 }
 
@@ -866,13 +866,13 @@ const confirmRemoveField = async () => {
 }
 
 .icon-button:hover {
-  background: theme('colors.surface.sunken');
-  color: theme('colors.ink');
+  background: var(--color-surface-sunken);
+  color: var(--color-ink);
 }
 
 .icon-button-danger:hover {
-  background: theme('colors.danger.soft');
-  color: theme('colors.danger.DEFAULT');
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
 }
 
 .text-field {
@@ -880,44 +880,44 @@ const confirmRemoveField = async () => {
   height: 34px;
   margin-top: 6px;
   padding: 0 10px;
-  border: 1px solid theme('colors.line.strong');
+  border: 1px solid var(--color-line-strong);
   border-radius: 6px;
-  background: theme('colors.surface.DEFAULT');
+  background: var(--color-surface);
   font-size: 13px;
   outline: none;
 }
 
 .text-field::placeholder {
-  color: theme('colors.disabled');
+  color: var(--color-disabled);
 }
 
 .option-button {
   height: 32px;
-  border: 1px solid theme('colors.line.DEFAULT');
+  border: 1px solid var(--color-line);
   border-radius: 6px;
   font-size: 12.5px;
   transition: border-color 0.15s;
 }
 
 .option-button:hover:not(:disabled) {
-  border-color: theme('colors.line.strong');
-  background: theme('colors.surface.subtle');
+  border-color: var(--color-line-strong);
+  background: var(--color-surface-subtle);
 }
 
 .option-button:disabled {
-  color: theme('colors.disabled');
+  color: var(--color-disabled);
 }
 
 .text-field:focus {
-  border-color: theme('colors.accent.DEFAULT');
-  box-shadow: theme('boxShadow.focus');
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-focus);
 }
 
 .icon-button:focus-visible,
 .option-button:focus-visible,
 .switch:focus-visible {
   outline: none;
-  box-shadow: theme('boxShadow.focus');
+  box-shadow: var(--shadow-focus);
 }
 
 .switch {
@@ -927,7 +927,7 @@ const confirmRemoveField = async () => {
   height: 20px;
   flex-shrink: 0;
   border-radius: 999px;
-  background: theme('colors.line.strong');
+  background: var(--color-line-strong);
   cursor: pointer;
   transition: background-color 0.15s;
 }
@@ -945,7 +945,7 @@ const confirmRemoveField = async () => {
 }
 
 .switch:checked {
-  background: theme('colors.accent.DEFAULT');
+  background: var(--color-accent);
 }
 
 .switch:checked::after {

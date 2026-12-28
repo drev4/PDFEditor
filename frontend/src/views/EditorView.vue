@@ -3,7 +3,7 @@
     <!-- Top bar. The Editor artboard gives this 54px, a quiet document title
          and controls that stay neutral so the page itself is the loud thing. -->
     <header
-      class="flex items-center gap-2 h-[54px] flex-shrink-0 px-3 sm:px-4 border-b border-line bg-surface"
+      class="flex items-center gap-2 h-[54px] shrink-0 px-3 sm:px-4 border-b border-line bg-surface"
     >
       <button
         type="button"
@@ -51,7 +51,7 @@
              than the component's default bar. -->
         <div class="flex items-center gap-3 px-1 pt-5 pb-5">
           <BrandMark />
-          <div class="flex-grow" />
+          <div class="grow" />
           <button
             type="button"
             class="flex items-center justify-center w-8 h-8 rounded-input text-faint hover:text-ink hover:bg-surface-sunken transition-colors"
@@ -80,7 +80,7 @@
               <i :class="item.icon" class="text-[13px]" />
             </span>
             <span>{{ item.label }}</span>
-            <span class="flex-grow" />
+            <span class="grow" />
             <i class="pi pi-angle-right text-[12px] text-faint group-hover:text-accent transition-colors" />
           </RouterLink>
         </nav>
@@ -88,7 +88,7 @@
         <div class="h-px bg-line" />
 
         <EditorRail
-          class="flex flex-1 lg:hidden !w-full !border-r-0 !bg-transparent"
+          class="flex flex-1 lg:hidden w-full! border-r-0! bg-transparent!"
           :pdf-doc="pdfViewerRef?.pdfDoc || null"
         />
 
@@ -395,7 +395,7 @@ watch(() => documentStore.error, (error) => {
 /* A drawer that feels like part of this product rather than a grey panel:
    the sidebar's own tint, and room for the tiles to breathe. */
 .app-drawer :deep(.p-drawer-content) {
-  background: theme('colors.surface.subtle');
+  background: var(--color-surface-subtle);
   padding: 18px 14px;
 }
 </style>

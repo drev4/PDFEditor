@@ -165,11 +165,11 @@ Reading it is not obvious and is worth recording, because the first attempt fail
 
 | | |
 |---|---|
-| Palette, type scale, radii, control heights, shadows | `frontend/tailwind.config.cjs` |
+| Palette, type scale, radii, control heights, shadows | `frontend/src/style.css`, in `@theme` |
 | PrimeVue component tokens, including the ramps behind every `severity` | `frontend/src/theme.ts` (`VuePDFPreset`), applied in `main.ts` |
 | `.num`, `.col-label`, `.pill` and the base layer | `frontend/src/style.css` |
 
-`tailwind.config.cjs` **replaces** `colors`, `fontFamily` and `fontSize` rather than extending them. That is deliberate — leaving the stock ramps reachable is how a screen ends up half in `slate-500` and half in `muted` — and it has a consequence worth knowing before editing any component: **an undefined utility is dropped by Tailwind silently.** There is no build error and no warning. `npm run build` passing says nothing about whether a class name still resolves; `grep`, or a check of the generated CSS, is the only signal.
+The `@theme` block of `style.css` **replaces** Tailwind's colours, fonts and type scale rather than extending them. That is deliberate — leaving the stock ramps reachable is how a screen ends up half in `slate-500` and half in `muted` — and it has a consequence worth knowing before editing any component: **an undefined utility is dropped by Tailwind silently.** There is no build error and no warning. `npm run build` passing says nothing about whether a class name still resolves; `grep`, or a check of the generated CSS, is the only signal.
 
 Colours are named by role, not by hue: `ink` / `muted` / `faint` / `disabled` for text, `accent` (+`.pressed`, `.soft`), `published`, `limit`, `danger`, `neutral` for status, `surface` (+`.subtle`, `.sunken`, `.track`), `line` (+`.strong`, `.soft`, `.paper`), and `field` (`.idle`, `.underline`, `.guide`). Type is named by role too — `title`, `section`, `row`, `body`, `meta`, `micro`, `label`, `mono` — so a screen cannot invent a fourteenth size.
 

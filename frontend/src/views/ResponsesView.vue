@@ -1,6 +1,6 @@
 <template>
   <AppShell>
-    <div class="responses-view flex flex-col flex-grow min-h-0">
+    <div class="responses-view flex flex-col grow min-h-0">
       <!-- Header -->
       <header class="px-gutter pt-[26px]">
         <nav class="flex items-center gap-1.5 text-meta text-faint mb-2">
@@ -10,7 +10,7 @@
         </nav>
 
         <div class="flex items-end gap-4">
-          <h1 class="text-title flex-grow">Responses</h1>
+          <h1 class="text-title grow">Responses</h1>
 
           <div class="flex items-center gap-2.5">
             <button
@@ -38,14 +38,14 @@
       <!-- Count strip. Numbers are mono, so a reader can compare them down the
            page rather than reading them as prose. -->
       <div class="flex items-center px-gutter pt-4 pb-2.5 border-b border-line">
-        <div class="flex-grow" />
+        <div class="grow" />
         <span class="text-meta text-faint">
           <strong class="num font-medium text-ink">{{ totalResponses }}</strong>
           total
         </span>
       </div>
 
-      <div class="flex-grow min-h-0 overflow-hidden">
+      <div class="grow min-h-0 overflow-hidden">
         <DataTable
           :value="formattedResponses"
           :loading="loading"
@@ -353,28 +353,28 @@ async function handleExport() {
 /* The Responses artboard: an uppercase 11px column label over a quiet header
    row, 56px rows, and a rule rather than a fill between them. */
 .responses-table :deep(.p-datatable-thead > tr > th) {
-  background: theme('colors.surface.subtle');
-  color: theme('colors.faint');
+  background: var(--color-surface-subtle);
+  color: var(--color-faint);
   font-weight: 600;
   text-transform: uppercase;
   font-size: 11px;
   letter-spacing: 0.06em;
   padding: 11px 16px;
-  border-bottom: 1px solid theme('colors.line.soft');
+  border-bottom: 1px solid var(--color-line-soft);
 }
 
 .responses-table :deep(.p-datatable-tbody > tr) {
-  background: theme('colors.surface.DEFAULT');
+  background: var(--color-surface);
   transition: background-color 0.15s;
 }
 
 .responses-table :deep(.p-datatable-tbody > tr:hover) {
-  background: theme('colors.surface.subtle') !important;
+  background: var(--color-surface-subtle) !important;
 }
 
 .responses-table :deep(.p-datatable-tbody > tr > td) {
   padding: 12px 16px;
-  border-bottom: 1px solid theme('colors.line.soft');
+  border-bottom: 1px solid var(--color-line-soft);
   font-size: 13.5px;
   height: 56px;
 }
@@ -382,7 +382,7 @@ async function handleExport() {
 :deep(.p-paginator) {
   background: transparent;
   border: none;
-  border-top: 1px solid theme('colors.line.DEFAULT');
+  border-top: 1px solid var(--color-line);
   padding: 14px 16px;
 }
 
@@ -390,7 +390,7 @@ async function handleExport() {
   min-width: 30px;
   height: 30px;
   border-radius: 6px;
-  font-family: theme('fontFamily.mono');
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 </style>

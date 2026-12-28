@@ -1,6 +1,6 @@
 <template>
   <AppShell>
-    <div class="flex flex-col flex-grow min-h-0 overflow-y-auto">
+    <div class="flex flex-col grow min-h-0 overflow-y-auto">
       <header class="px-gutter pt-[26px] pb-5">
         <h1 class="text-title">Settings</h1>
         <p class="mt-0.5 text-body text-muted">

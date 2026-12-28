@@ -619,8 +619,8 @@ canvas {
 
 .page-paper {
   background: #ffffff;
-  outline: 1px solid theme('colors.line.paper');
-  box-shadow: theme('boxShadow.paper');
+  outline: 1px solid var(--color-line-paper);
+  box-shadow: var(--shadow-paper);
 }
 
 .grid-overlay {

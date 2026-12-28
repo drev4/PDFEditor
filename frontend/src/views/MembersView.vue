@@ -1,8 +1,8 @@
 <template>
   <AppShell>
-    <div class="members-view flex flex-col flex-grow min-h-0 overflow-y-auto">
+    <div class="members-view flex flex-col grow min-h-0 overflow-y-auto">
       <header class="flex items-end gap-4 px-gutter pt-[26px]">
-        <div class="flex-grow min-w-0">
+        <div class="grow min-w-0">
           <h1 class="text-title">Members</h1>
           <p class="mt-0.5 text-body text-muted">
             Everyone with access to this organization's forms and responses.
@@ -90,12 +90,12 @@
               required
               placeholder="name@example.com"
               data-testid="invite-email"
-              class="flex-1 min-w-[220px] h-control-sm px-2.5 rounded-input border border-line-strong bg-surface text-body placeholder:text-faint focus:outline-none focus:border-accent focus:shadow-focus"
+              class="flex-1 min-w-[220px] h-control-sm px-2.5 rounded-input border border-line-strong bg-surface text-body placeholder:text-faint focus:outline-hidden focus:border-accent focus:shadow-focus"
             />
             <select
               v-model="inviteRole"
               data-testid="invite-role"
-              class="h-control-sm px-2.5 rounded-input border border-line-strong bg-surface text-body focus:outline-none focus:border-accent focus:shadow-focus"
+              class="h-control-sm px-2.5 rounded-input border border-line-strong bg-surface text-body focus:outline-hidden focus:border-accent focus:shadow-focus"
             >
               <option value="member">Member — can manage forms</option>
               <option value="admin">Admin — can also invite members</option>
@@ -134,7 +134,7 @@
               <td class="px-gutter py-3">
                 <div class="flex items-center gap-2.5 min-w-0">
                   <div
-                    class="flex items-center justify-center w-[30px] h-[30px] rounded-pill text-micro font-semibold flex-shrink-0"
+                    class="flex items-center justify-center w-[30px] h-[30px] rounded-pill text-micro font-semibold shrink-0"
                     :class="member.id === myId
                       ? 'bg-accent-soft text-accent'
                       : 'bg-surface-track text-muted'"
@@ -155,7 +155,7 @@
                   v-if="store.canManageMembers"
                   :value="member.role"
                   :data-testid="`role-${member.id}`"
-                  class="h-control-xs px-2.5 rounded-input border border-line-strong bg-surface text-meta focus:outline-none focus:border-accent focus:shadow-focus"
+                  class="h-control-xs px-2.5 rounded-input border border-line-strong bg-surface text-meta focus:outline-hidden focus:border-accent focus:shadow-focus"
                   @change="onRoleChange(member.id, $event)"
                 >
                   <option value="owner">Owner</option>
@@ -195,11 +195,11 @@
             class="flex items-center gap-4 px-gutter py-3 border-b border-line-soft"
           >
             <div
-              class="flex items-center justify-center w-[30px] h-[30px] rounded-pill border border-dashed border-line-strong text-faint flex-shrink-0"
+              class="flex items-center justify-center w-[30px] h-[30px] rounded-pill border border-dashed border-line-strong text-faint shrink-0"
             >
               <i class="pi pi-envelope text-[12px]" />
             </div>
-            <span class="flex-grow min-w-0 text-row text-muted truncate">{{ invitation.email }}</span>
+            <span class="grow min-w-0 text-row text-muted truncate">{{ invitation.email }}</span>
             <span class="text-meta capitalize text-muted w-[168px]">{{ invitation.role }}</span>
             <StatusPill status="invited" label="Invited" />
             <button
