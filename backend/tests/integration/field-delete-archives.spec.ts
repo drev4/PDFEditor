@@ -88,53 +88,46 @@ describe('DELETE /api/forms/:formId/fields/:fieldId (database-backed)', () => {
   })
 
   /**
-   * The race the lock exists for.
+   * The race the lock exists for, with the order fixed by a submission held
+   * open while the deletion runs — as in `fields-bulk-delete.spec.ts`.
    *
-   * A sequential test proves nothing here: delete-then-check passes against the
-   * unfixed handler too. Both requests go through one `Promise.all` against a
-   * real PostgreSQL, and the assertion is an invariant rather than an outcome,
-   * because either order is legitimate:
-   *
-   *  - the submission lands first, its answer takes `FOR KEY SHARE` on the
-   *    field, the delete's `FOR UPDATE` waits, sees the answer and archives;
-   *  - the delete lands first on a field with no answers, removes it, and the
-   *    submission then fails its foreign key.
-   *
-   * What must never happen is a submission accepted with a `201` whose answer
-   * is not in the database — which is exactly what a count taken before the
-   * lock allows.
+   * Two requests in a `Promise.all` cannot test this. When the deletion commits
+   * before the submission reads the form, the value is skipped as belonging to
+   * no field and the answer is still `201`: the same rows an answer destroyed by
+   * the cascade leaves, so the assertion failed at random on correct code.
    */
-  it('never accepts a submission whose answer is then cascaded away', async () => {
+  it('archives a field whose answer commits while the deletion is waiting', async () => {
     const { user, authHeader } = await createUser()
     const form = await createForm(user.id, { status: 'published' })
-    const field = await createField(form.id, { name: 'answer', label: 'Answer', required: false })
+    const field = await createField(form.id, { name: 'answer', label: 'Answer' })
 
-    const [deleteRes, submitRes] = await Promise.all([
+    let commitSubmission: () => void = () => {}
+    const held = new Promise<void>(resolve => { commitSubmission = resolve })
+    let inserted: () => void = () => {}
+    const answerInserted = new Promise<void>(resolve => { inserted = resolve })
+
+    const submission = prisma.$transaction(async tx => {
+      await tx.response.create({
+        data: { formId: form.id, answers: { create: [{ fieldId: field.id, value: 'made it' }] } }
+      })
+      inserted()
+      // Holds `FOR KEY SHARE` on the field until this resolves.
+      await held
+    }, { timeout: 20_000 })
+    await answerInserted
+
+    // Long enough for the deletion to reach the row lock and block on it.
+    setTimeout(() => commitSubmission(), 500)
+
+    const [res] = await Promise.all([
       request(app)
         .delete(`/api/forms/${form.id}/fields/${field.id}`)
         .set('Authorization', authHeader),
-      request(app)
-        .post('/api/responses')
-        .send({ formId: form.id, shareId: form.shareId, answers: { [field.id]: 'made it' } })
+      submission
     ])
 
-    const answers = await prisma.answer.findMany({ where: { fieldId: field.id } })
-
-    if (submitRes.status === 201) {
-      // Accepted means stored. The field must have been archived rather than
-      // deleted, since it holds an answer now.
-      expect(answers).toHaveLength(1)
-      expect(answers[0]!.value).toBe('made it')
-
-      const stored = await prisma.field.findUnique({ where: { id: field.id } })
-      expect(stored).not.toBeNull()
-      expect(stored!.deletedAt).not.toBeNull()
-    } else {
-      // Rejected is fine — the delete won — but then the delete must have
-      // reported an empty field, and no orphaned answer may exist.
-      expect(deleteRes.status).toBe(200)
-      expect(deleteRes.body.archived).toBe(false)
-      expect(answers).toHaveLength(0)
-    }
+    expect(res.status).toBe(200)
+    expect(res.body).toMatchObject({ archived: true, answerCount: 1 })
+    expect(await prisma.answer.count({ where: { fieldId: field.id } })).toBe(1)
   })
 })
