@@ -49,7 +49,7 @@ describe('FormFieldItem', () => {
   }
 
   // Moving a field used to write straight to the server on mouseup, while text
-  // and images waited for `Save all`. Two save models in one screen means the
+  // and images waited for `Save`. Two save models in one screen means the
   // user cannot know what is stored without remembering which tool they used.
   it('does not save to the server when a field is dropped', async () => {
     const saveField = vi.spyOn(store, 'saveField')

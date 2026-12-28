@@ -320,7 +320,7 @@ describe('removing a field', () => {
 
       expect(store.fields).toHaveLength(1)
       // The row is gone, so its id must not come back with it. Sending it in
-      // the next `Save all` would 400 the whole form.
+      // the next `Save` would 400 the whole form.
       expect(store.fields[0]!.id).not.toBe(serverFieldId)
       expect(isLocalFieldId(store.fields[0]!.id)).toBe(true)
       expect(store.fields[0]!.label).toBe('Postcode')

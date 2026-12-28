@@ -59,7 +59,7 @@ Creating a local branch needs no confirmation — it is reversible and touches n
 |---|---|---|
 | URL paths | kebab-case | `/fields/bulk` |
 | Variables and parameters | camelCase | `formId`, `shareId` |
-| Vue components | PascalCase | `FormSavePanel.vue` |
+| Vue components | PascalCase | `FieldPropertiesPanel.vue` |
 | Pinia stores | `use<Name>Store` in `<name>.store.ts`, id lowercase without suffix | `useAuthStore` in `auth.store.ts`, `defineStore('auth', …)` |
 | Composables | `use<Name>`, file named identically | `useFormManagement.ts` |
 | Prisma models | PascalCase singular, mapped to snake_case plural tables | `Form` → `@@map("forms")`, `userId` → `@map("user_id")` |

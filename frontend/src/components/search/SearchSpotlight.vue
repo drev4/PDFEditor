@@ -1,73 +1,67 @@
 <template>
-  <Transition name="spotlight-fade">
-    <div v-if="isVisible" :class="['spotlight-overlay', { 'minimized': isMinimized }]" @click="handleOverlayClick">
-      <div
-        :class="['spotlight-container', { 'minimized': isMinimized }]"
-        
+  <!-- Docked to the corner of the canvas, so the page being searched stays in
+       view and usable. -->
+  <div
+    v-if="isVisible"
+    class="spotlight-overlay absolute right-3 top-3 z-20 w-[320px] max-w-[calc(100%-24px)] rounded-card border border-line bg-surface shadow-menu"
+    role="search"
+  >
+    <div class="flex items-center gap-2 h-11 pl-3 pr-2">
+      <i class="pi pi-search text-[13px] text-faint" />
+      <input
+        ref="searchInput"
+        v-model="searchQuery"
+        type="text"
+        class="spotlight-input flex-1 min-w-0 bg-transparent text-body outline-none placeholder:text-faint"
+        placeholder="Search the document"
+        aria-label="Search the document"
+        @keydown.escape="close"
+        @keydown.enter="performSearch"
+      />
+      <button
+        v-if="searchQuery"
+        type="button"
+        class="clear-button h-7 px-2 rounded-input text-mono text-muted hover:bg-surface-sunken"
+        @click="clearSearch"
       >
-        <div class="spotlight-search">
-          <i class="pi pi-search search-icon"></i>
-          <input
-            ref="searchInput"
-            v-model="searchQuery"
-            type="text"
-            class="spotlight-input"
-            placeholder="Search in the document..."
-            @click.stop="handleContainerClick"
-            @keydown.escape="close"
-            @keydown.enter="performSearch"
-          />
-          <button
-            v-if="searchQuery"
-            class="clear-button"
-            @click="clearSearch"
-            @click.stop="handleContainerClick"
-            title="Limpiar"
-          >
-            <i class="pi pi-times"></i>
-          </button>
-        </div>
+        Clear
+      </button>
+      <button
+        type="button"
+        class="flex items-center justify-center w-7 h-7 rounded-input text-faint hover:text-ink hover:bg-surface-sunken"
+        aria-label="Close search"
+        @click="close"
+      >
+        <i class="pi pi-times text-[12px]" />
+      </button>
+    </div>
 
-        <div v-if="searchMatches.length > 0" class="search-results">
-          <div class="results-header">
-            <span class="results-count">
-              {{ currentMatchIndex + 1 }} de {{ searchMatches.length }} resultados
-            </span>
-            <div class="results-navigation">
-              <button
-                class="nav-button"
-                @click="previousMatch"
-                :disabled="searchMatches.length === 0"
-                title="Anterior"
-              >
-                <i class="pi pi-chevron-up"></i>
-              </button>
-              <button
-                class="nav-button"
-                @click="nextMatch"
-                :disabled="searchMatches.length === 0"
-                title="Siguiente"
-              >
-                <i class="pi pi-chevron-down"></i>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div v-else-if="hasSearched && searchMatches.length === 0" class="no-results">
-          <i class="pi pi-info-circle"></i>
-          <span>No se encontraron resultados</span>
-        </div>
-
-        <div class="spotlight-footer">
-          <span class="shortcut-hint">
-            <kbd>ESC</kbd> para cerrar
-            <kbd>ENTER</kbd> para buscar
-          </span>
-        </div>
+    <div v-if="searchMatches.length > 0" class="search-results flex items-center justify-between h-10 pl-3 pr-2 border-t border-line">
+      <span class="num text-mono text-muted">{{ currentMatchIndex + 1 }} of {{ searchMatches.length }}</span>
+      <div class="flex gap-1">
+        <button
+          type="button"
+          class="nav-button flex items-center justify-center w-7 h-7 rounded-input text-muted hover:text-ink hover:bg-surface-sunken"
+          aria-label="Previous match"
+          @click="previousMatch"
+        >
+          <i class="pi pi-chevron-up text-[11px]" />
+        </button>
+        <button
+          type="button"
+          class="nav-button flex items-center justify-center w-7 h-7 rounded-input text-muted hover:text-ink hover:bg-surface-sunken"
+          aria-label="Next match"
+          @click="nextMatch"
+        >
+          <i class="pi pi-chevron-down text-[11px]" />
+        </button>
       </div>
     </div>
-  </Transition>
+
+    <p v-else-if="hasSearched" class="no-results px-3 py-2.5 border-t border-line text-mono text-muted">
+      No matches
+    </p>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -90,18 +84,15 @@ const { searchMatches, currentMatchIndex } = storeToRefs(searchStore)
 const searchInput = ref<HTMLInputElement | null>(null)
 const searchQuery = ref('')
 const hasSearched = ref(false)
-const isMinimized = ref(false)
 
 // Watch for visibility changes to focus input
 watch(() => props.isVisible, async (visible) => {
   if (visible) {
-    isMinimized.value = false
     await nextTick()
     searchInput.value?.focus()
     searchQuery.value = searchStore.searchQuery
   } else {
     hasSearched.value = false
-    isMinimized.value = false
   }
 })
 
@@ -111,23 +102,7 @@ const performSearch = () => {
   hasSearched.value = true
   searchStore.setSearchQuery(searchQuery.value)
   searchStore.setIsSearching(true)
-  isMinimized.value = true
   emit('search')
-}
-
-const handleOverlayClick = () => {
-  if (!isMinimized.value) {
-    //close()
-  }
-}
-
-const handleContainerClick = () => {
-  if (isMinimized.value) {
-    isMinimized.value = false
-    nextTick(() => {
-      searchInput.value?.focus()
-    })
-  }
 }
 
 const clearSearch = () => {
@@ -138,222 +113,17 @@ const clearSearch = () => {
 }
 
 const close = () => {
+  // Closing takes the highlights with it: with the box gone there would be
+  // nothing left on screen to clear them.
+  searchStore.clearSearch()
   emit('close')
 }
 
 const nextMatch = () => {
   searchStore.nextSearchMatch()
-  isMinimized.value = true
 }
 
 const previousMatch = () => {
   searchStore.previousSearchMatch()
-  isMinimized.value = true
 }
 </script>
-
-<style scoped>
-.spotlight-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(8px);
-  z-index: 100;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 15vh;
-  transition: background 0.3s ease, backdrop-filter 0.3s ease;
-}
-
-.spotlight-overlay.minimized {
-  background: transparent;
-  backdrop-filter: none;
-  pointer-events: none;
-}
-
-.spotlight-container {
-  background: white;
-  border-radius: 16px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-  width: 90%;
-  max-width: 600px;
-  overflow: hidden;
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  pointer-events: auto;
-  cursor: default;
-}
-
-.spotlight-container.minimized {
-  position: fixed;
-  top: 1rem;
-  right: 1rem;
-  width: 320px;
-  max-width: 320px;
-  transform: translateX(0) translateY(0);
-  cursor: pointer;
-}
-
-.spotlight-container.minimized:hover {
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
-  transform: translateY(-2px);
-}
-
-.spotlight-search {
-  display: flex;
-  align-items: center;
-  padding: 1.5rem;
-  border-bottom: 1px solid #e7e8ec;
-  gap: 1rem;
-}
-
-.search-icon {
-  font-size: 1.25rem;
-  color: #6a6f7b;
-  flex-shrink: 0;
-}
-
-.spotlight-input {
-  flex: 1;
-  border: none;
-  outline: none;
-  font-size: 1.125rem;
-  color: #191b21;
-  background: transparent;
-}
-
-.spotlight-input::placeholder {
-  color: #9ba1ac;
-}
-
-.clear-button {
-  background: #f4f5f7;
-  border: none;
-  border-radius: 6px;
-  padding: 0.5rem;
-  cursor: pointer;
-  color: #6a6f7b;
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.clear-button:hover {
-  background: #e7e8ec;
-  color: #191b21;
-}
-
-.search-results {
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid #e7e8ec;
-}
-
-.results-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.results-count {
-  font-size: 0.875rem;
-  color: #6a6f7b;
-}
-
-.results-navigation {
-  display: flex;
-  gap: 0.25rem;
-}
-
-.nav-button {
-  background: #f4f5f7;
-  border: none;
-  border-radius: 6px;
-  padding: 0.5rem;
-  cursor: pointer;
-  color: #191b21;
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-}
-
-.nav-button:hover:not(:disabled) {
-  background: #e7e8ec;
-  color: #191b21;
-}
-
-.nav-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.no-results {
-  padding: 2rem 1.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  color: #6a6f7b;
-  font-size: 0.875rem;
-}
-
-.no-results i {
-  font-size: 1.25rem;
-}
-
-.spotlight-footer {
-  padding: 1rem 1.5rem;
-  background: #fbfbfc;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.shortcut-hint {
-  display: flex;
-  gap: 1rem;
-  font-size: 0.75rem;
-  color: #6a6f7b;
-  align-items: center;
-}
-
-kbd {
-  background: white;
-  border: 1px solid #d8dae1;
-  border-radius: 4px;
-  padding: 0.25rem 0.5rem;
-  font-family: monospace;
-  font-size: 0.75rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  margin: 0 0.25rem;
-}
-
-/* Transitions */
-.spotlight-fade-enter-active,
-.spotlight-fade-leave-active {
-  transition: opacity 0.3s ease;
-}
-
-.spotlight-fade-enter-active .spotlight-container,
-.spotlight-fade-leave-active .spotlight-container {
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.spotlight-fade-enter-from,
-.spotlight-fade-leave-to {
-  opacity: 0;
-}
-
-.spotlight-fade-enter-from .spotlight-container {
-  transform: scale(0.95) translateY(-20px);
-}
-
-.spotlight-fade-leave-to .spotlight-container {
-  transform: scale(0.95) translateY(-20px);
-}
-</style>

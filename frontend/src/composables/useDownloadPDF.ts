@@ -6,10 +6,8 @@ import { embedFieldsInPDF, type EmbedField } from '@/utils/pdfFieldEmbedder'
 /**
  * Download the open document, with its fields embedded as a real AcroForm.
  *
- * Extracted from `PDFEditor.vue` so the editor's top bar can offer it too. It
- * was buried in a panel that only appears once a document is open and is
- * scrolled past the search box — for the one action that gets the user's work
- * out of the product, that was too far down.
+ * Offered from the editor's top bar: it is the one action that gets the user's
+ * work out of the product.
  */
 export function useDownloadPDF() {
   const documentStore = useDocumentStore()

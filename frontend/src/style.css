@@ -75,6 +75,28 @@
     white-space: nowrap;
   }
 
+  /* The bar that styles and confirms a text or image before it is written to
+     the page. Docked to the canvas, not to the window. */
+  .placement-bar {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    padding: 8px 10px;
+    border: 1px solid theme('colors.line.DEFAULT');
+    border-radius: 10px;
+    background: theme('colors.surface.DEFAULT');
+    box-shadow: theme('boxShadow.menu');
+  }
+
   .pill-dot {
     width: 5px;
     height: 5px;

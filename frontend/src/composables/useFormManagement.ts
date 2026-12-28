@@ -3,7 +3,15 @@ import { useFormsStore } from '@/stores/forms.store'
 import { useFormFieldsStore } from '@/stores/formFields.store'
 import { useDocumentStore } from '@/stores/document.store'
 import { useEditorStore } from '@/stores/editor.store'
+import type { Form } from '@/services/forms'
 import { uploadService, type UploadProgress } from '@/services/upload'
+
+/**
+ * The form being created, by document. Shared by every caller on purpose:
+ * placing two fields in a row, or one and then Save, each found no form yet and
+ * created one of their own.
+ */
+const creating = new Map<string, Promise<Form>>()
 
 /**
  * Composable para gestionar la conexión entre documentos PDF y formularios persistidos
@@ -20,8 +28,12 @@ export function useFormManagement() {
   /**
    * Upload a PDF file to the server
    * Returns the PDF URL and extracted fields count
+   *
+   * The server answers with the fields it found in the file. `loadExtracted`
+   * says whether they become the editor's: right for a PDF just picked, wrong for
+   * the one being edited, where they would replace the author's own.
    */
-  async function uploadPDF(file: File): Promise<{ url: string; extractedFieldsCount: number }> {
+  async function uploadPDF(file: File, loadExtracted = true): Promise<{ url: string; extractedFieldsCount: number }> {
     try {
       isUploading.value = true
       uploadProgress.value = null
@@ -32,7 +44,7 @@ export function useFormManagement() {
 
       // If the PDF has extracted fields, load them into the store
       let extractedFieldsCount = 0
-      if (response.fields && response.fields.length > 0) {
+      if (loadExtracted && response.fields && response.fields.length > 0) {
         console.log(`PDF uploaded with ${response.fields.length} extracted fields`)
 
         // Convert extracted fields to store format and load them
@@ -104,9 +116,7 @@ export function useFormManagement() {
     if (!documentStore.activeDocument) return null
 
     if (!formFieldsStore.currentFormId) {
-      const form = await createFormForCurrentDocument()
-      documentStore.markSaved()
-      return form
+      return await createFormForCurrentDocument()
     }
 
     if (formFieldsStore.fields.length > 0) {
@@ -126,10 +136,29 @@ export function useFormManagement() {
    * @param pdfFile - Archivo PDF a subir (opcional)
    */
   async function createFormForCurrentDocument(title?: string, pdfFile?: File, description?: string) {
+    const documentId = documentStore.activeDocument?.id
+    if (!documentId) {
+      throw new Error('No active document')
+    }
+
+    const underWay = creating.get(documentId)
+    if (underWay) return underWay
+
+    const creation = createForm(title, pdfFile, description)
+    creating.set(documentId, creation)
+    try {
+      return await creation
+    } finally {
+      creating.delete(documentId)
+    }
+  }
+
+  async function createForm(title?: string, pdfFile?: File, description?: string) {
     const activeDoc = documentStore.activeDocument
     if (!activeDoc) {
       throw new Error('No active document')
     }
+    const bytes = activeDoc.arrayBuffer
 
     try {
       isInitializing.value = true
@@ -145,13 +174,14 @@ export function useFormManagement() {
       let pdfUrl: string | undefined = undefined
       let extractedFieldsCount = 0
       if (file) {
-        const uploadResult = await uploadPDF(file)
+        const untouched = formFieldsStore.fields.length === 0 && !formFieldsStore.hasUnsavedChanges
+        const uploadResult = await uploadPDF(file, untouched)
         pdfUrl = uploadResult.url
         extractedFieldsCount = uploadResult.extractedFieldsCount
       }
 
       const form = await formsStore.createForm({
-        title: title || `Form - ${activeDoc.name}`,
+        title: title || activeDoc.name.replace(/\.pdf$/i, '') || 'Untitled form',
         description: description || undefined,
         pdfUrl
       })
@@ -164,6 +194,8 @@ export function useFormManagement() {
       if (formFieldsStore.fields.length > 0) {
         await formFieldsStore.saveAllFields()
       }
+
+      markSavedUnlessEditedSince(bytes)
 
       console.log(`Form created with ${extractedFieldsCount} fields extracted from PDF`)
 
@@ -289,11 +321,17 @@ export function useFormManagement() {
     const file = fileFromActiveDocument()
     if (!file) return
 
-    const { url } = await uploadPDF(file)
+    const bytes = document.arrayBuffer
+    const { url } = await uploadPDF(file, false)
     await formsStore.updateForm(formId, { pdfUrl: url })
-    documentStore.markSaved()
+    markSavedUnlessEditedSince(bytes)
 
     return url
+  }
+
+  /** Every edit replaces the buffer, so the same one means nothing is missing. */
+  function markSavedUnlessEditedSince(bytes: ArrayBuffer | null | undefined) {
+    if (documentStore.activeDocument?.arrayBuffer === bytes) documentStore.markSaved()
   }
 
   return {

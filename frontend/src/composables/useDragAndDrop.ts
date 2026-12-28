@@ -23,6 +23,12 @@ export interface DragCallbacks {
   getElementPosition: () => Position
   getElementSize?: () => Size
   getMaintainAspectRatio?: () => boolean
+  /**
+   * Screen pixels per element pixel. The pointer moves in the former and the
+   * preview is positioned in the latter, which differ whenever the canvas is
+   * drawn smaller or larger than the pixels it holds.
+   */
+  getDisplayScale?: () => number
 }
 
 export function useDragAndDrop(callbacks: DragCallbacks): DragState & {
@@ -59,6 +65,8 @@ export function useDragAndDrop(callbacks: DragCallbacks): DragState & {
     return snapToStep(value, drawingStore.gridSize)
   }
 
+  const toElement = (delta: number): number => delta / (callbacks.getDisplayScale?.() || 1)
+
   const startDrag = (event: MouseEvent) => {
     isDragging.value = true
     dragStartX.value = event.clientX
@@ -76,8 +84,8 @@ export function useDragAndDrop(callbacks: DragCallbacks): DragState & {
   const onDrag = (event: MouseEvent) => {
     if (!isDragging.value) return
 
-    const deltaX = event.clientX - dragStartX.value
-    const deltaY = event.clientY - dragStartY.value
+    const deltaX = toElement(event.clientX - dragStartX.value)
+    const deltaY = toElement(event.clientY - dragStartY.value)
 
     let newX = elementStartX.value + deltaX
     let newY = elementStartY.value + deltaY
@@ -119,8 +127,8 @@ export function useDragAndDrop(callbacks: DragCallbacks): DragState & {
   const onResize = (event: MouseEvent) => {
     if (!isResizing.value || !callbacks.getElementSize || !callbacks.onUpdateSize) return
 
-    const deltaX = event.clientX - resizeStartX.value
-    const deltaY = event.clientY - resizeStartY.value
+    const deltaX = toElement(event.clientX - resizeStartX.value)
+    const deltaY = toElement(event.clientY - resizeStartY.value)
 
     let newWidth = elementStartWidth.value
     let newHeight = elementStartHeight.value

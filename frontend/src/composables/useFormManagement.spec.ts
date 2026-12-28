@@ -54,6 +54,71 @@ describe('useFormManagement', () => {
     await documentStore.loadPDF(mockFile)
   }
 
+  // The server reads the fields out of whatever PDF it is sent, and the answer
+  // used to replace the editor's list — with the original fields, and new ids.
+  describe('fields the server finds in an uploaded document', () => {
+    const found = {
+      type: 'text', name: 'original', label: 'original', required: false,
+      position: { x: 1, y: 1, width: 10, height: 10, page: 1 }
+    }
+    const answerWithField = () => uploadPDF.mockResolvedValue({ url: '/uploads/pdfs/a.pdf', fields: [found] })
+
+    async function setUp() {
+      const documentStore = useDocumentStore()
+      await createMockDocument(documentStore)
+      documentStore.activeDocument!.arrayBuffer = new ArrayBuffer(8)
+      const formsStore = useFormsStore()
+      formsStore.createForm = vi.fn().mockResolvedValue(mockForm)
+      formsStore.updateForm = vi.fn().mockResolvedValue(mockForm)
+      const fieldsStore = useFormFieldsStore()
+      fieldsStore.saveAllFields = vi.fn()
+      answerWithField()
+      return { documentStore, fieldsStore }
+    }
+
+    it('are used when the editor has none', async () => {
+      const { fieldsStore } = await setUp()
+      await useFormManagement().createFormForCurrentDocument()
+      expect(fieldsStore.fields.map(f => f.name)).toEqual(['original'])
+    })
+
+    it('do not replace what the author already has when the form is created', async () => {
+      const { fieldsStore } = await setUp()
+      fieldsStore.addField({ ...found, type: 'text', name: 'placed' })
+      await useFormManagement().createFormForCurrentDocument()
+      expect(fieldsStore.fields.map(f => f.name)).toEqual(['placed'])
+    })
+
+    it('do not replace the saved fields when the edited document goes up', async () => {
+      const { fieldsStore } = await setUp()
+      fieldsStore.setCurrentForm('form-1')
+      const { id } = fieldsStore.addField({ ...found, type: 'text', name: 'placed' })
+      await useFormManagement().persistEditedDocument()
+      expect(fieldsStore.fields.map(f => f.id)).toEqual([id])
+    })
+
+    it('lead to one form when placing a field and saving overlap', async () => {
+      const { fieldsStore } = await setUp()
+      fieldsStore.addField({ ...found, type: 'text', name: 'placed' })
+      const { autoInitializeForm, createFormForCurrentDocument } = useFormManagement()
+      await Promise.all([autoInitializeForm(), createFormForCurrentDocument()])
+      expect(useFormsStore().createForm).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves an edit made during the upload marked as unsaved', async () => {
+      const { documentStore, fieldsStore } = await setUp()
+      fieldsStore.setCurrentForm('form-1')
+      documentStore.markEdited()
+      uploadPDF.mockImplementation(async () => {
+        documentStore.activeDocument!.arrayBuffer = new ArrayBuffer(16)
+        documentStore.markEdited()
+        return { url: '/uploads/pdfs/a.pdf', fields: [] }
+      })
+      await useFormManagement().persistEditedDocument()
+      expect(documentStore.hasUnsavedEdits).toBe(true)
+    })
+  })
+
   describe('createFormForCurrentDocument', () => {
     it('should create form for active document', async () => {
       const documentStore = useDocumentStore()

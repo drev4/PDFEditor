@@ -8,7 +8,7 @@ import type { UndoResult } from '@/stores/editor.store'
  *
  * The stack lives in `editor.store.ts` because it is state; this is the
  * orchestration around it, and it exists so there is exactly **one** place that
- * knows what applying an undo means. The Undo button in `PDFEditor.vue` and the
+ * knows what applying an undo means. The Undo button in `EditorTools.vue` and the
  * `Ctrl+Z` in `EditorView.vue` are two controls over one behaviour, and two
  * copies of "put the bytes back and reload" is how they would drift apart.
  *
@@ -35,6 +35,8 @@ export function useEditorUndo() {
       if (!target) return null
 
       target.arrayBuffer = result.arrayBuffer
+      // The bytes no longer match what was last saved, whichever way they moved.
+      documentStore.markEdited()
       documentStore.triggerPDFReload()
     }
 
