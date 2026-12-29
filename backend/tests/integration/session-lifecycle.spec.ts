@@ -130,6 +130,17 @@ describe('session lifecycle (S4)', () => {
       expect(rows.every(r => r.revokedAt !== null)).toBe(true)
     })
 
+    it('lets only one of several simultaneous refreshes through, then kills the family', async () => {
+      const { refresh } = await registerUser()
+
+      const results = await Promise.all(
+        Array.from({ length: 5 }, () => withRefresh('/api/auth/refresh', refresh))
+      )
+
+      expect(results.map(r => r.status).sort()).toEqual([200, 401, 401, 401, 401])
+      expect(await prisma.refreshToken.count({ where: { revokedAt: null } })).toBe(0)
+    })
+
     it('does not leak which failure occurred', async () => {
       const { refresh } = await registerUser()
       await withRefresh('/api/auth/refresh', refresh)
@@ -165,6 +176,19 @@ describe('session lifecycle (S4)', () => {
       const out = await withRefresh('/api/auth/logout', refresh)
 
       expect(out.status).toBe(204)
+    })
+
+    it('also ends the token that a simultaneous refresh is issuing', async () => {
+      for (let i = 0; i < 5; i++) {
+        const { refresh } = await registerUser()
+
+        await Promise.all([
+          withRefresh('/api/auth/refresh', refresh),
+          withRefresh('/api/auth/logout', refresh)
+        ])
+
+        expect(await prisma.refreshToken.count({ where: { revokedAt: null } })).toBe(0)
+      }
     })
 
     it('does not touch another user session', async () => {

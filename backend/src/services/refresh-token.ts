@@ -1,4 +1,5 @@
 import crypto from 'crypto'
+import { Prisma } from '@prisma/client'
 import { prisma } from './db.js'
 import { envInt } from '../config/env.js'
 
@@ -73,6 +74,15 @@ export type RotateResult =
   | { ok: false; reason: 'invalid' | 'expired' | 'reused' }
 
 /**
+ * Makes rotation and revocation of one family take turns. Without it two
+ * simultaneous refreshes both succeed, and a revocation misses the token a
+ * refresh is just issuing.
+ */
+async function lockFamily(tx: Prisma.TransactionClient, family: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM refresh_tokens WHERE family = ${family} ORDER BY id FOR UPDATE`
+}
+
+/**
  * Exchanges a refresh token for the next one in its family, and reports replay.
  *
  * The revoke-and-create pair runs in a transaction: a crash between them would
@@ -101,21 +111,32 @@ export async function rotateRefreshToken(rawToken: string): Promise<RotateResult
   }
 
   const issued = await prisma.$transaction(async tx => {
-    await tx.refreshToken.update({
-      where: { id: existing.id },
+    await lockFamily(tx, existing.family)
+    // Conditional, because the check above ran before the lock was held.
+    const { count } = await tx.refreshToken.updateMany({
+      where: { id: existing.id, revokedAt: null },
       data: { revokedAt: new Date() }
     })
-    return createInFamily(existing.userId, existing.family, tx as never)
+    return count === 0 ? null : createInFamily(existing.userId, existing.family, tx as never)
   })
+
+  if (!issued) {
+    // Somebody else exchanged it first: the same replay as above.
+    await revokeFamily(existing.family)
+    return { ok: false, reason: 'reused' }
+  }
 
   return { ok: true, userId: existing.userId, token: issued.token, expiresAt: issued.expiresAt }
 }
 
 /** Ends every session descended from one login. */
 export async function revokeFamily(family: string): Promise<void> {
-  await prisma.refreshToken.updateMany({
-    where: { family, revokedAt: null },
-    data: { revokedAt: new Date() }
+  await prisma.$transaction(async tx => {
+    await lockFamily(tx, family)
+    await tx.refreshToken.updateMany({
+      where: { family, revokedAt: null },
+      data: { revokedAt: new Date() }
+    })
   })
 }
 

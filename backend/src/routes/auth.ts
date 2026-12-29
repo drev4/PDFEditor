@@ -21,6 +21,7 @@ import {
   setRefreshCookie,
   clearRefreshCookie
 } from '../services/session-cookie.js'
+import { normalizeEmail } from '../services/invitation.js'
 import { organizationSlug, personalOrganizationName } from '../services/organization.js'
 import { asyncHandler } from '../middleware/asyncHandler.js'
 import { registrationMode, registrationIsClosed, codeMatches } from '../config/registration.js'
@@ -28,7 +29,7 @@ import { registrationMode, registrationIsClosed, codeMatches } from '../config/r
 export const authRouter = Router()
 
 const registerSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().transform(normalizeEmail),
   password: z.string().min(6),
   name: z.string().optional(),
   /**
@@ -168,7 +169,11 @@ authRouter.post('/login', loginRateLimit, asyncHandler(async (req, res, next) =>
 
   const { email, password } = validation.data
 
-  const user = await prisma.user.findUnique({ where: { email } })
+  // As typed first: two old accounts differing only in case kept their own
+  // spelling (migration normalize_user_emails), and each must stay reachable.
+  const user =
+    (await prisma.user.findUnique({ where: { email } })) ??
+    (await prisma.user.findUnique({ where: { email: normalizeEmail(email) } }))
   if (!user) {
     throw new AppError(401, 'Invalid credentials')
   }
