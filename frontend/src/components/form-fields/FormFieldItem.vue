@@ -11,7 +11,7 @@
     }"
     :style="fieldStyle"
     :title="isRotated ? 'Rotate the page back to upright to move or resize this field' : undefined"
-    @mousedown.stop="onMouseDown"
+    @pointerdown.stop="onPointerDown"
     @click.stop="onClick"
   >
     <!-- The type tag. In the editor a field says what it is, because the author
@@ -42,14 +42,14 @@
 
     <!-- Resize Handles (only when selected, and only upright) -->
     <template v-if="showHandles">
-      <div class="resize-handle nw" @mousedown.stop="startResize($event, 'nw')"></div>
-      <div class="resize-handle ne" @mousedown.stop="startResize($event, 'ne')"></div>
-      <div class="resize-handle sw" @mousedown.stop="startResize($event, 'sw')"></div>
-      <div class="resize-handle se" @mousedown.stop="startResize($event, 'se')"></div>
-      <div class="resize-handle n" @mousedown.stop="startResize($event, 'n')"></div>
-      <div class="resize-handle s" @mousedown.stop="startResize($event, 's')"></div>
-      <div class="resize-handle e" @mousedown.stop="startResize($event, 'e')"></div>
-      <div class="resize-handle w" @mousedown.stop="startResize($event, 'w')"></div>
+      <div class="resize-handle nw" @pointerdown.stop="startResize($event, 'nw')"></div>
+      <div class="resize-handle ne" @pointerdown.stop="startResize($event, 'ne')"></div>
+      <div class="resize-handle sw" @pointerdown.stop="startResize($event, 'sw')"></div>
+      <div class="resize-handle se" @pointerdown.stop="startResize($event, 'se')"></div>
+      <div class="resize-handle n" @pointerdown.stop="startResize($event, 'n')"></div>
+      <div class="resize-handle s" @pointerdown.stop="startResize($event, 's')"></div>
+      <div class="resize-handle e" @pointerdown.stop="startResize($event, 'e')"></div>
+      <div class="resize-handle w" @pointerdown.stop="startResize($event, 'w')"></div>
     </template>
   </div>
 </template>
@@ -60,6 +60,7 @@ import { useFormFieldsStore, cloneFields, type FormField } from '@/stores/formFi
 import { useEditorStore } from '@/stores/editor.store'
 import { rotateFieldRect } from '@/utils/pdfCoordinates'
 import { snapToStep } from '@/utils/fieldGeometry'
+import { trackPointer } from '@/utils/trackPointer'
 import { useDrawingStore } from '@/stores/drawing.store'
 
 const props = defineProps<{
@@ -101,7 +102,7 @@ const snap = (value: number) => snapToStep(value, gridStep.value)
 /**
  * The field list as it was when the gesture started.
  *
- * Undo commits at `mouseup`, not at every `mousemove`. `moveField` runs dozens
+ * Undo commits when the pointer is let go, not at every movement. `moveField` runs dozens
  * of times during one drag, so pushing from there — or from a deep watcher —
  * would make one drag sixty undo steps and the user press Undo sixty times to
  * put one field back (features/0047).
@@ -217,23 +218,36 @@ const resizeStart = ref({ x: 0, y: 0, width: 0, height: 0, fieldX: 0, fieldY: 0 
 const isMultiSelectClick = (e: MouseEvent) => e.shiftKey || e.ctrlKey || e.metaKey
 
 /**
- * Deliberately does nothing but stop the click.
+ * A finger pressed a field that was not selected.
  *
- * The selection is settled on `mousedown` (so a drag can start immediately) and
- * on `mouseup` (so a click that did not drag collapses a multi-selection).
+ * The same movement scrolls the page and moves a field, so the first tap selects
+ * and only a selected field is dragged; `touch-action` in the styles below says
+ * the same to the browser. It waits for the click because a press that turns
+ * into a scroll never produces one.
+ */
+const tapped = ref(false)
+
+/**
+ * Selects what a finger tapped, and otherwise only stops the click.
+ *
+ * With a mouse the selection is settled on press (so a drag can start immediately) and
+ * on release (so a click that did not drag collapses a multi-selection).
  * Selecting here as well would undo a modifier click the moment the button came
  * back up, and would collapse a selection that had just been dragged, because a
  * drag ending over the field still produces a `click`. The `.stop` is what keeps
  * the page's own click from clearing the selection.
  */
-const onClick = () => {}
+const onClick = () => {
+  if (tapped.value) formFieldsStore.selectField(props.field.id)
+  tapped.value = false
+}
 
 /**
  * Where every field being dragged started.
  *
  * A drag of a multi-selection moves all of them by one delta, so each field's
  * new corner is its own start plus that delta — never its current position plus
- * a step, which accumulates rounding over sixty mousemoves.
+ * a step, which accumulates rounding over sixty movements.
  */
 const dragIds = ref<string[]>([])
 const dragStartPositions = ref<Map<string, { x: number; y: number }>>(new Map())
@@ -241,13 +255,17 @@ const dragStartPositions = ref<Map<string, { x: number; y: number }>>(new Map())
 /**
  * Pressing an already-selected field keeps the set, so the whole set can be
  * dragged; letting go without having moved means it was a plain click, and a
- * plain click selects one field. Deciding this on mousedown would make the set
+ * plain click selects one field. Deciding this on press would make the set
  * impossible to drag at all.
  */
 const collapseOnRelease = ref(false)
 
-const onMouseDown = (e: MouseEvent) => {
-  if (isResizing.value) return
+const onPointerDown = (e: PointerEvent) => {
+  if (isResizing.value || isDragging.value) return
+
+  const byHand = e.pointerType === 'touch' || e.pointerType === 'pen'
+  tapped.value = byHand && !isSelected.value
+  if (tapped.value) return
 
   if (isMultiSelectClick(e)) {
     formFieldsStore.toggleFieldSelection(props.field.id)
@@ -283,8 +301,7 @@ const onMouseDown = (e: MouseEvent) => {
   fieldStart.value = { x: props.field.position.x, y: props.field.position.y }
   beginGesture()
 
-  document.addEventListener('mousemove', onDrag)
-  document.addEventListener('mouseup', stopDrag)
+  trackPointer(e, onDrag, stopDrag)
 }
 
 const onDrag = (e: MouseEvent) => {
@@ -322,8 +339,6 @@ const onDrag = (e: MouseEvent) => {
 
 const stopDrag = () => {
   isDragging.value = false
-  document.removeEventListener('mousemove', onDrag)
-  document.removeEventListener('mouseup', stopDrag)
 
   // By resolved id: a save that lands mid-drag renames the fields being dragged.
   const moved = [...dragStartPositions.value].some(([id, start]) => {
@@ -346,7 +361,7 @@ const stopDrag = () => {
 }
 
 const startResize = (e: MouseEvent, handle: string) => {
-  if (isRotated.value) return
+  if (isRotated.value || isResizing.value || isDragging.value) return
   isResizing.value = true
   resizeHandle.value = handle
   resizeStart.value = {
@@ -359,8 +374,7 @@ const startResize = (e: MouseEvent, handle: string) => {
   }
   beginGesture()
 
-  document.addEventListener('mousemove', onResize)
-  document.addEventListener('mouseup', stopResize)
+  trackPointer(e, onResize, stopResize)
 }
 
 const onResize = (e: MouseEvent) => {
@@ -427,8 +441,6 @@ const onResize = (e: MouseEvent) => {
 const stopResize = () => {
   isResizing.value = false
   resizeHandle.value = null
-  document.removeEventListener('mousemove', onResize)
-  document.removeEventListener('mouseup', stopResize)
 
   const id = formFieldsStore.resolveFieldId(props.field.id)
   const position = (formFieldsStore.fields.find(f => f.id === id) ?? props.field).position
@@ -480,6 +492,7 @@ const stopResize = () => {
   border: 1.5px solid var(--color-accent);
   background: rgba(53, 84, 209, 0.08);
   box-shadow: var(--shadow-focus-field);
+  touch-action: none;
 }
 
 .field-tag {
@@ -545,6 +558,27 @@ const stopResize = () => {
 .resize-handle.s { bottom: -3.5px; left: 50%; transform: translateX(-50%); cursor: s-resize; }
 .resize-handle.e { right: -3.5px; top: 50%; transform: translateY(-50%); cursor: e-resize; }
 .resize-handle.w { left: -3.5px; top: 50%; transform: translateY(-50%); cursor: w-resize; }
+
+/*
+ * For a finger: the corners only, each with a target that grows away from the
+ * field. Eight of them, or targets growing inwards, would cover a checkbox and
+ * leave nothing to drag it by.
+ */
+@media (pointer: coarse) {
+  .resize-handle.n, .resize-handle.s, .resize-handle.e, .resize-handle.w { display: none; }
+
+  .resize-handle::before {
+    content: '';
+    position: absolute;
+    width: 32px;
+    height: 32px;
+  }
+
+  .resize-handle.nw::before, .resize-handle.sw::before { right: 0; }
+  .resize-handle.ne::before, .resize-handle.se::before { left: 0; }
+  .resize-handle.nw::before, .resize-handle.ne::before { bottom: 0; }
+  .resize-handle.sw::before, .resize-handle.se::before { top: 0; }
+}
 
 /* Radio Options Preview */
 .radio-options-preview {

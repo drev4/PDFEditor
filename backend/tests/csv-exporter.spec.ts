@@ -56,4 +56,16 @@ describe('CSV export does not hand formulas to the spreadsheet', () => {
     expect(file).toContain(`"'=1+1"\n`)
     expect(file).toContain(",'=2+2,")
   })
+
+  it('gives a program every value exactly as it was typed', () => {
+    const form = { fields: [{ id: 'f1', name: 'answer', label: '=2+2' }] } as unknown as Args[0]
+    const responses = [{
+      submittedAt: new Date('2026-01-01T00:00:00Z'), ipAddress: null, respondentName: '@SUM(1)',
+      answers: [{ fieldId: 'f1', value: '=1+1' }]
+    }] as unknown as Args[1]
+
+    expect(exportResponsesToCSV(form, responses, { forSpreadsheet: false }).slice(1)).toBe(
+      '"Date Submitted","Declared name","IP Address","=2+2"\n2026-01-01T00:00:00.000Z,@SUM(1),,=1+1'
+    )
+  })
 })

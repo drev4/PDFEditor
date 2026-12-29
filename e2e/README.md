@@ -115,7 +115,7 @@ test.describe('Feature Name', () => {
 
 ## CI
 
-The `e2e-tests` job in [`.github/workflows/test.yml`](../.github/workflows/test.yml) runs a `postgres:16` service, applies migrations with `prisma migrate deploy`, installs Chromium, and runs the suite with `workers: 1` and `retries: 2`.
+The `e2e-tests` job in [`.github/workflows/test.yml`](../.github/workflows/test.yml) runs a `postgres:18` service, applies migrations with `prisma migrate deploy`, installs Chromium, and runs the suite with `workers: 1` and `retries: 2`.
 
 ## Resources
 

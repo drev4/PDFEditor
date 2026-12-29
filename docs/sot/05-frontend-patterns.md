@@ -200,6 +200,8 @@ Instrument Sans and JetBrains Mono come from `@fontsource/*` and are bundled as 
 
 **The editor is three zones and nothing floats over the page** ([`features/0055`](../../features/0055-editor-layout.md)): the rail, the canvas with one toolbar above it, and one 288px panel about the selected field. It had grown a fourth and a fifth — a 380px "Editor Tools" column and a floating toolbar — that offered text, image, search, download and the field types a second time, and left the page about 540px of a 1440px window. Each control has exactly one home now:
 
+**Every gesture on the page goes through `utils/trackPointer.ts`** ([`features/0058`](../../features/0058-editor-by-touch.md)): fields, the marquee, and the text and image previews. Never add a `mousedown` listener for one — it does not exist for a finger. On a touch screen the same movement scrolls the page, so **the first tap selects and only a selected field is dragged**; `touch-action: none` sits on exactly the elements that can move, because on anything else it would take scrolling away.
+
 | | |
 |---|---|
 | `editor/EditorTopBar.vue` | Title (renames on blur), status, saved state, Download, Save, Publish/Share. Only one of Save and Publish is accented: Save while there is something to lose |

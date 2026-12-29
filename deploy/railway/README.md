@@ -64,7 +64,7 @@ Run it manually before a release. Do not configure it as an always-on service, a
 
 Its own service **and its own Dockerfile**, for the same reason the migration job has one. Railway builds a Dockerfile **without selecting a stage**, so it always gets the final one — a `backup` target inside `Dockerfile.backend` is unreachable from here, which the first attempt proved: Railway ignored the stages, fell back to its own builder and ran a bare `tsc` at the repository root, where there is no `tsconfig.json`, so it printed its usage and built nothing.
 
-Set `RAILWAY_DOCKERFILE_PATH=Dockerfile.backup`. It carries `postgresql-client-16`, which the image serving customer traffic must not, and it compiles the backend at build time so the scheduled run has no compiler on its critical path.
+Set `RAILWAY_DOCKERFILE_PATH=Dockerfile.backup`. It carries `postgresql-client-18`, which the image serving customer traffic must not, and it compiles the backend at build time so the scheduled run has no compiler on its critical path.
 
 **A mounted volume is not optional.** A scheduled job runs in a container that is discarded when it exits, so without one the job succeeds every night and keeps nothing. `npm run backup` refuses to start without `BACKUP_DIR` for exactly this reason.
 

@@ -7,6 +7,11 @@ on:
     branches: [main, develop]
 
 # A superseded run tells you nothing and costs minutes. Keep only the newest.
+# The jobs only read the code. Without this the token has whatever the
+# repository's default is, and every dependency's install script can use it.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -82,7 +87,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -131,7 +136,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

@@ -74,7 +74,7 @@
       <Password
         id="password"
         v-model="password"
-        placeholder="At least 6 characters"
+        placeholder="At least 8 characters"
         :invalid="!!errors.password"
         toggleMask
         :feedback="true"
@@ -87,7 +87,7 @@
       >
         <template #footer>
           <p class="text-meta text-muted mt-2">
-            Password must be at least 6 characters long
+            Password must be at least 8 characters long
           </p>
         </template>
       </Password>
@@ -197,8 +197,8 @@ const validateForm = () => {
   if (!password.value) {
     errors.value.password = 'Password is required'
     valid = false
-  } else if (password.value.length < 6) {
-    errors.value.password = 'Password must be at least 6 characters'
+  } else if (password.value.length < 8) {
+    errors.value.password = 'Password must be at least 8 characters'
     valid = false
   }
 

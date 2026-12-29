@@ -139,3 +139,60 @@ test.describe('The editor', () => {
     await expect(page.locator('[data-testid="field-panel"]')).toBeVisible();
   });
 });
+
+// Real touches, sent through the browser: a scripted event would skip what is
+// being tested, which is the browser deciding between scrolling and dragging.
+test.describe('The editor, by touch', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('moves, resizes and selects fields with a finger, and still scrolls', async ({ page }) => {
+    await registerNewUser(page, 'touch');
+    await openEditor(page);
+
+    const cdp = await page.context().newCDPSession(page);
+    const swipe = async (from: { x: number; y: number }, dx: number, dy: number) => {
+      const at = (step: number) => [{ x: from.x + (dx * step) / 8, y: from.y + (dy * step) / 8 }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+      for (let step = 1; step <= 8; step++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(step) });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const field = page.locator('.form-field-item');
+    const middle = async () => {
+      const b = await box(page, '.form-field-item');
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+
+    await page.locator('[data-testid="editor-menu-button"]').tap();
+    await page.locator('.p-drawer [data-testid="add-field-text"]').tap();
+    await expect(page.locator('.p-drawer')).toHaveCount(0);
+    await page.locator('.form-fields-overlay').tap({ position: { x: 160, y: 120 } });
+    await expect(field).toHaveClass(/selected/);
+
+    let before = await box(page, '.form-field-item');
+    await swipe(await middle(), 30, 60);
+    let after = await box(page, '.form-field-item');
+    expect(Math.abs(after.x - before.x - 30)).toBeLessThan(4);
+    expect(Math.abs(after.y - before.y - 60)).toBeLessThan(4);
+
+    // Just outside the corner, where a finger lands.
+    before = after;
+    await swipe({ x: before.x + before.width + 10, y: before.y + before.height + 10 }, 20, 30);
+    after = await box(page, '.form-field-item');
+    expect(Math.abs(after.width - before.width - 20)).toBeLessThan(4);
+    expect(Math.abs(after.height - before.height - 30)).toBeLessThan(4);
+
+    // Unselected, the same swipe belongs to the page.
+    await page.evaluate(() => (document.querySelector('.form-fields-overlay')!.parentElement as HTMLElement).click());
+    await expect(field).not.toHaveClass(/selected/);
+    const place = await field.getAttribute('style');
+    await swipe(await middle(), 0, -60);
+    expect(await field.getAttribute('style')).toBe(place);
+    await expect(field).not.toHaveClass(/selected/);
+
+    await field.tap();
+    await expect(field).toHaveClass(/selected/);
+  });
+});

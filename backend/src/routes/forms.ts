@@ -16,6 +16,7 @@ import { collectOrphanDocuments, keysReferencedBy } from '../services/pdf-gc.js'
 import { requestEmbed } from '../services/embed-queue.js'
 import { logger } from '../services/logger.js'
 import { asyncHandler } from '../middleware/asyncHandler.js'
+import { publicFormRateLimit } from '../middleware/rateLimit.js'
 import { pagination } from './pagination.js'
 
 export const formsRouter = Router()
@@ -364,7 +365,7 @@ formsRouter.delete('/:id', authenticate, asyncHandler(async (req: AuthRequest, r
 }))
 
 // GET /api/forms/public/:shareId - Get public form (no auth)
-formsRouter.get('/public/:shareId', asyncHandler(async (req, res, next) => {
+formsRouter.get('/public/:shareId', publicFormRateLimit, asyncHandler(async (req, res, next) => {
   const form = await prisma.form.findUnique({
     where: { shareId: req.params.shareId as string }
   })
@@ -412,7 +413,17 @@ formsRouter.get('/public/:shareId', asyncHandler(async (req, res, next) => {
   // It does reveal paid-versus-not, which is unavoidable: the mark is visible.
   // It reveals no plan name, no limit, no usage and no organization.
   res.json({
-    form: toApiForm({ ...form, fields }),
+    // Named one by one: this goes to anybody holding the link, and the row also
+    // has the view count, the settings and the dates, which are the author's.
+    form: {
+      id: form.id,
+      shareId: form.shareId,
+      title: form.title,
+      description: form.description,
+      status: form.status,
+      pdfUrl: signPdfUrl(form.pdfUrl),
+      fields
+    },
     showBranding: await mustShowBranding(form.organizationId),
     // What this respondent is about to have stored about them
     // (features/0032). It sits beside `showBranding` rather than being read off

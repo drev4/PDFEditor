@@ -116,7 +116,6 @@ cpSync(
 )
 
 // https://vite.dev/config/
-// Note: pdf.worker.min.mjs is copied to public/ folder manually
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
 

@@ -15,7 +15,7 @@ import { accountRouter } from './routes/account.js'
 import { billingRouter, webhookRouter } from './routes/billing.js'
 import { v1Router } from './routes/v1/index.js'
 import { healthRouter } from './routes/health.js'
-import { errorHandler } from './middleware/errorHandler.js'
+import { AppError, errorHandler } from './middleware/errorHandler.js'
 import { requestLog } from './middleware/requestLog.js'
 import { envBool, envInt } from './config/env.js'
 import { pdfFilenameFrom, verifyPdfToken } from './services/pdf-url.js'
@@ -100,7 +100,19 @@ app.use(cors({
 // ─────────────────────────────────────────────────────────────────────────────
 app.use('/api/billing', webhookRouter)
 
-app.use(express.json())
+// PostgreSQL cannot store a NUL in text, so one in a body or a path travelled
+// all the way to the database and came back as a 500, on anonymous routes too.
+app.use((req, _res, next) => {
+  next(/%00/.test(req.url) ? new AppError(400, 'Malformed request') : undefined)
+})
+app.use(express.json({
+  reviver: (key: string, value: unknown) => {
+    if (key.includes('\0') || (typeof value === 'string' && value.includes('\0'))) {
+      throw new SyntaxError('NUL character in JSON')
+    }
+    return value
+  }
+}))
 // The refresh token travels in an httpOnly cookie (finding S4). Only the auth
 // routes read it; everything else authenticates with a Bearer header.
 app.use(cookieParser())

@@ -40,7 +40,14 @@ describe('webhook egress guard', () => {
       ['carrier-grade NAT', '100.64.0.1'],
       ['unique local v6', 'fd00::1'],
       ['multicast', '224.0.0.1'],
-      ['IPv4-mapped loopback', '::ffff:127.0.0.1']
+      ['IPv4-mapped loopback', '::ffff:127.0.0.1'],
+      ['the same, written in hexadecimal', '::ffff:7f00:1'],
+      ['loopback v6, written in full', '0:0:0:0:0:0:0:1'],
+      ['IPv4-compatible metadata', '::169.254.169.254'],
+      ['metadata through NAT64', '64:ff9b::a9fe:a9fe'],
+      ['a private address through 6to4', '2002:a00:5::1'],
+      ['benchmarking', '198.18.0.1'],
+      ['site-local v6', 'fec0::1']
     ] as const
 
     it.each(blocked)('blocks %s (%s)', (_name, address) => {
@@ -49,6 +56,7 @@ describe('webhook egress guard', () => {
 
     it.each([
       ['a public v4', '93.184.216.34'],
+      ['a public v4, mapped', '::ffff:93.184.216.34'],
       ['a public v6', '2606:2800:220:1:248:1893:25c8:1946'],
       ['172.32 is not private', '172.32.0.1']
     ])('allows %s (%s)', (_name, address) => {

@@ -39,7 +39,7 @@ Keep them wherever the deployment's secrets live, and verify that store is itsel
 
 ## Prerequisites
 
-- `pg_dump` and `pg_restore` from the PostgreSQL client package, **at least the server's major version**, and *the server* means the one being backed up. **Production runs PostgreSQL 18 and local development runs 16** (`docker-compose.yml`), so the client must be **18** — a newer client reads an older server, never the reverse. This was found the hard way: the first scheduled run in production died on `server version: 18.6 · pg_dump version: 16.15`. On Debian this is `postgresql-client-18` from PGDG; bookworm's own package is 15 and covers neither.
+- `pg_dump` and `pg_restore` from the PostgreSQL client package, **at least the server's major version**, and *the server* means the one being backed up. Production, CI and local development all run PostgreSQL **18**, so the client must be **18** — a newer client reads an older server, never the reverse. This was found the hard way: the first scheduled run in production died on `server version: 18.6 · pg_dump version: 16.15`. On Debian this is `postgresql-client-18` from PGDG; bookworm's own package is 15 and covers neither.
 - `DATABASE_URL` for the source, and the storage variables for whichever driver holds the documents. Both scripts load `.env` themselves.
 - A **scratch** database for the drill. Never the production one; the tooling refuses, but do not rely on that as the only control.
 

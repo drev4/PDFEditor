@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import { api, ApiError, setAccessToken, getAccessToken } from './api'
+import { api, ApiError, setAccessToken, getAccessToken, refreshSession } from './api'
 
 describe('API Service', () => {
   beforeEach(() => {
@@ -10,6 +10,7 @@ describe('API Service', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   describe('request with token', () => {
@@ -174,6 +175,22 @@ describe('API Service', () => {
       // meant to keep them signed in.
       const refreshCalls = vi.mocked(fetch).mock.calls.filter(c => String(c[0]).includes('/auth/refresh'))
       expect(refreshCalls).toHaveLength(1)
+    })
+
+    it('waits for another tab to finish refreshing before sending its own', async () => {
+      let otherTabFinishes!: () => void
+      const otherTab = new Promise<void>(resolve => { otherTabFinishes = resolve })
+      const locks = { request: vi.fn(async (_name: string, work: () => unknown) => { await otherTab; return work() }) }
+      vi.stubGlobal('navigator', { locks })
+      vi.mocked(fetch).mockResolvedValue({ ok: true, json: async () => ({ token: 'fresh-token' }) } as Response)
+
+      const refreshed = refreshSession()
+      await Promise.resolve()
+      expect(fetch).not.toHaveBeenCalled()
+
+      otherTabFinishes()
+      expect(await refreshed).toBe(true)
+      expect(getAccessToken()).toBe('fresh-token')
     })
 
     it('should include error details in ApiError', async () => {

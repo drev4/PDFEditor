@@ -81,7 +81,7 @@ describe('RegisterForm', () => {
     await wrapper.find('form').trigger('submit.prevent')
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.text()).toContain('at least 6 characters')
+    expect(wrapper.text()).toContain('at least 8 characters')
   })
 
   it('should validate password confirmation', async () => {

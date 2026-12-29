@@ -6,12 +6,24 @@ How the system is configured, built, tested and run — and, honestly, what is m
 
 | Environment | Status |
 |---|---|
-| Local development | Works. `docker-compose up -d` starts PostgreSQL 16, `npm run dev` starts both workspaces |
+| Local development | Works. `docker-compose up -d` starts PostgreSQL 18, `npm run dev` starts both workspaces |
 | CI | Works. GitHub Actions on push and PR to `main` and `develop` |
 | Hosted development | **Defined, not provisioned.** Railway project `docaiflow-development`, isolated PostgreSQL/Redis/R2 and `app.dev.docaiflow.com` / `api.dev.docaiflow.com` |
 | Production | **Defined, not provisioned.** Railway project `docaiflow-production`, isolated PostgreSQL/Redis/R2 and `app.docaiflow.com` / `api.docaiflow.com` |
 
 `docker-compose.yml` provisions the database only. It is a development dependency, not a deployment artifact — do not mistake it for one.
+
+### Bringing local data over from PostgreSQL 16
+
+Development, CI and production all run PostgreSQL **18**. A data directory belongs to one major version, so `docker-compose.yml` gives 18 its own volume: the first `docker-compose up -d` after this change starts with an **empty** database, and the old data stays in the `postgres_data` volume. To keep it, dump **before** recreating the container:
+
+```bash
+docker exec vuepdf-db pg_dump -U postgres -Fc vuepdf > vuepdf-16.dump
+docker-compose up -d db
+docker exec -i vuepdf-db pg_restore --exit-on-error -U postgres -d vuepdf < vuepdf-16.dump
+```
+
+Remove the old volume only after looking at the result.
 
 ## Production packaging
 
@@ -55,6 +67,7 @@ Both workspaces ship a committed `.env.example`; the real `.env` files are gitig
 | `RATE_LIMIT_UPLOAD_WINDOW_MS` | no | `900000` (15 min) | |
 | `RATE_LIMIT_ACCOUNT_DELETE_MAX` | no | `10` | Attempts to delete an account per window **per user**: each one checks the password |
 | `RATE_LIMIT_ACCOUNT_DELETE_WINDOW_MS` | no | `900000` (15 min) | |
+| `RATE_LIMIT_PUBLIC_FORM_MAX` / `_WINDOW_MS` | no | `600` / `600000` (10 min) | Reads of a public form, per IP |
 | `RATE_LIMIT_REFRESH_WINDOW_MS` | no | `900000` (15 min) | |
 | `PORT` | no | `3000` | |
 | `LOG_LEVEL` | no | `info` (`silent` under `NODE_ENV=test`) | `pino`'s level ([`features/0025`](../../features/0025-structured-logging.md)). `NODE_ENV=development` also switches the output to human-readable; anything else is one JSON object per line — see [Observability](#observability) |
@@ -377,8 +390,8 @@ The SaaS schema changes in [10-saas-roadmap.md](./10-saas-roadmap.md) — `Organ
 `.github/workflows/test.yml`, on push and PR to `main` and `develop`. Every job takes its Node version from **`.nvmrc`** via `node-version-file` — the version is written in exactly one place. A superseded run is cancelled (`concurrency` with `cancel-in-progress`).
 
 - **`unit-tests`** — `npm ci`, `npm run check:node`, then **type check and build both workspaces** (`npm run build --workspace=frontend`, which runs `vue-tsc`, and `tsc --noEmit` run with the backend's own TypeScript), then the frontend and backend suites with coverage, uploaded to Codecov (`fail_ci_if_error: false`) and archived.
-- **`integration-tests`** — a `postgres:16` service, `npm ci`, **`prisma generate`**, `npm run test:integration --workspace=backend`, which applies the migrations itself. See [09-quality-and-testing.md](./09-quality-and-testing.md#backend-database-backed-tests).
-- **`e2e-tests`** — a `postgres:16` service, `npm ci`, **`prisma generate`**, cached Chromium, `prisma migrate deploy`, `npm run test:e2e`, Playwright report archived.
+- **`integration-tests`** — a `postgres:18` service, `npm ci`, **`prisma generate`**, `npm run test:integration --workspace=backend`, which applies the migrations itself. See [09-quality-and-testing.md](./09-quality-and-testing.md#backend-database-backed-tests).
+- **`e2e-tests`** — a `postgres:18` service, `npm ci`, **`prisma generate`**, cached Chromium, `prisma migrate deploy`, `npm run test:e2e`, Playwright report archived.
 
 No job waits for another: gating the database jobs on `unit-tests` added its whole duration to every green run to save runner minutes on a red one.
 
