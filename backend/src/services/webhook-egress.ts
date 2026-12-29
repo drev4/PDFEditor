@@ -204,6 +204,7 @@ export async function deliver(options: {
     const finish = (result: Omit<DeliveryResult, 'durationMs'>) => {
       if (settled) return
       settled = true
+      clearTimeout(deadline)
       resolve({ ...result, durationMs: Date.now() - started })
     }
 
@@ -220,7 +221,6 @@ export async function deliver(options: {
           'Content-Length': Buffer.byteLength(body),
           'User-Agent': 'VuePDF-Webhooks/1'
         },
-        timeout: WEBHOOK_TIMEOUT_MS,
         // Rule 3: the socket resolves through the addresses that were already
         // checked, so no second DNS answer can redirect it. This is the whole
         // defence against DNS rebinding, and it is one option.
@@ -241,7 +241,8 @@ export async function deliver(options: {
           // gigabytes at a worker.
           if (read > MAX_RESPONSE_BYTES) response.destroy()
         })
-        response.on('end', () => {
+        // `close`, not `end`: a response cut off at the cap never ends.
+        response.on('close', () => {
           const status = response.statusCode ?? 0
           finish({
             ok: status >= 200 && status < 300,
@@ -255,10 +256,12 @@ export async function deliver(options: {
       }
     )
 
-    request.on('timeout', () => {
-      request.destroy()
+    // A deadline, not the socket's `timeout` option: that one restarts with every
+    // byte, so an endpoint answering a byte at a time would never reach it.
+    const deadline = setTimeout(() => {
       finish({ ok: false, status: null, error: `No answer within ${WEBHOOK_TIMEOUT_MS}ms` })
-    })
+      request.destroy()
+    }, WEBHOOK_TIMEOUT_MS)
 
     request.on('error', error => {
       finish({ ok: false, status: null, error: shortError(error) })

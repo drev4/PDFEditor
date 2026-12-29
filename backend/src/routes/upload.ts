@@ -37,7 +37,7 @@ uploadRouter.post('/', authenticate, upload.single('pdf'), asyncHandler(async (r
 
   const isValid = await pdfProcessor.validatePDF(pdfBuffer)
   if (!isValid) {
-    throw new AppError(400, 'Invalid PDF file. The file is corrupted or not a valid PDF.')
+    throw new AppError(400, 'Invalid PDF file. The file is corrupted, too complex to process or not a valid PDF.')
   }
 
   // Extract fields from the PDF if they exist
