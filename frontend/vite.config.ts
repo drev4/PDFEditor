@@ -1,5 +1,8 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { cpSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import { sentryIngestOrigin } from './src/services/sentry-dsn'
 
@@ -99,6 +102,18 @@ function cspPlugin(mode: string, env: Record<string, string>): Plugin {
     },
   }
 }
+
+// pdf.js fetches its decoders for scanned images (JBIG2, fax, JPEG 2000) by URL
+// while rendering, so the bundler never sees them; without them those pages come
+// out blank. `usePDFRendering.ts` points at this folder. The version is in its
+// name because nginx serves `.js` as immutable.
+const require = createRequire(import.meta.url)
+const pdfjsPackage = require.resolve('pdfjs-dist/package.json')
+cpSync(
+  join(dirname(pdfjsPackage), 'wasm'),
+  fileURLToPath(new URL(`./public/pdfjs-${require(pdfjsPackage).version}`, import.meta.url)),
+  { recursive: true }
+)
 
 // https://vite.dev/config/
 // Note: pdf.worker.min.mjs is copied to public/ folder manually

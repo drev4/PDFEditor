@@ -16,6 +16,7 @@ import { collectOrphanDocuments, keysReferencedBy } from '../services/pdf-gc.js'
 import { requestEmbed } from '../services/embed-queue.js'
 import { logger } from '../services/logger.js'
 import { asyncHandler } from '../middleware/asyncHandler.js'
+import { pagination } from './pagination.js'
 
 export const formsRouter = Router()
 
@@ -434,8 +435,7 @@ formsRouter.get('/public/:shareId', asyncHandler(async (req, res, next) => {
 // GET /api/forms/:id/responses - Get responses for a form
 formsRouter.get('/:id/responses', authenticate, asyncHandler(async (req: AuthRequest, res, next) => {
   const id = req.params.id as string
-  const limit = parseInt(req.query.limit as string) || 20
-  const offset = parseInt(req.query.offset as string) || 0
+  const { limit, offset } = pagination(req)
 
   await verifyFormOwnership(req, id)
 

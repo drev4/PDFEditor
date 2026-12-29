@@ -1,6 +1,62 @@
+import { AsyncLocalStorage } from 'async_hooks'
+import { createRequire } from 'module'
 import { PDFDocument, PDFField, PDFForm, PDFPage, rgb } from 'pdf-lib'
 import type { FieldType } from '@prisma/client'
 import { logger } from './logger.js'
+
+/**
+ * How much one document's compressed streams may expand to while it is parsed.
+ *
+ * pdf-lib has no limit, so a file of a few KB can cost gigabytes and take the
+ * whole process down. Measured on 150 real PDFs, the largest needed 0.23 MB; the
+ * worst crafted 8 MB peaked near 600 MB of memory.
+ */
+const MAX_DECODED_BYTES = 8 * 1024 * 1024
+
+const decodeBudget = new AsyncLocalStorage<{ left: number }>()
+
+// Every pdf-lib decoder grows its output through this one method, which the
+// package does not export.
+const { default: DecodeStream } = createRequire(import.meta.url)(
+  'pdf-lib/cjs/core/streams/DecodeStream.js'
+) as { default: { prototype: { buffer: Uint8Array; ensureBuffer(requested: number): Uint8Array } } }
+
+const ensureBuffer = DecodeStream.prototype.ensureBuffer
+DecodeStream.prototype.ensureBuffer = function (requested) {
+  const budget = decodeBudget.getStore()
+  if (!budget) return ensureBuffer.call(this, requested)
+
+  const before = this.buffer.byteLength
+  if (requested - before > budget.left) {
+    budget.left = -1
+    throw new Error('PDF expands beyond the decoding limit')
+  }
+  const buffer = ensureBuffer.call(this, requested)
+  budget.left -= buffer.byteLength - before
+  return buffer
+}
+
+let previous: Promise<unknown> = Promise.resolve()
+
+/**
+ * The only way this service opens a document, and one at a time: parsing holds
+ * the thread anyway, and in parallel their memory would add up.
+ */
+function loadPdf(pdfBuffer: Buffer): Promise<PDFDocument> {
+  const loading = previous.then(() => parsePdf(pdfBuffer))
+  previous = loading.catch(() => undefined)
+  return loading
+}
+
+async function parsePdf(pdfBuffer: Buffer): Promise<PDFDocument> {
+  const budget = { left: MAX_DECODED_BYTES }
+  const document = await decodeBudget.run(budget, () =>
+    PDFDocument.load(pdfBuffer, { ignoreEncryption: true })
+  )
+  // pdf-lib skips objects it fails to parse, so the error above may not surface.
+  if (budget.left < 0) throw new Error('PDF expands beyond the decoding limit')
+  return document
+}
 
 /**
  * Represents a field extracted from or to be embedded in a PDF
@@ -39,7 +95,7 @@ export class PDFProcessor {
    */
   async validatePDF(pdfBuffer: Buffer): Promise<boolean> {
     try {
-      await PDFDocument.load(pdfBuffer, { ignoreEncryption: true })
+      await loadPdf(pdfBuffer)
       return true
     } catch (error) {
       logger.error({ err: error }, 'PDF validation failed')
@@ -55,7 +111,7 @@ export class PDFProcessor {
    */
   async extractFieldsFromPDF(pdfBuffer: Buffer): Promise<ExtractedField[]> {
     try {
-      const pdfDoc = await PDFDocument.load(pdfBuffer, { ignoreEncryption: true })
+      const pdfDoc = await loadPdf(pdfBuffer)
       const form = pdfDoc.getForm()
       const fields = form.getFields()
       const pages = pdfDoc.getPages()
@@ -165,7 +221,7 @@ export class PDFProcessor {
    */
   async embedFieldsInPDF(pdfBuffer: Buffer, fields: ExtractedField[]): Promise<Buffer> {
     try {
-      const pdfDoc = await PDFDocument.load(pdfBuffer, { ignoreEncryption: true })
+      const pdfDoc = await loadPdf(pdfBuffer)
       const form = pdfDoc.getForm()
       const pages = pdfDoc.getPages()
       const scale = this.DEFAULT_SCALE

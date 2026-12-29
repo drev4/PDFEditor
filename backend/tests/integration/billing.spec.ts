@@ -4,7 +4,7 @@ import type Stripe from 'stripe'
 import { app } from '../../src/app.js'
 import { prisma } from '../../src/services/db.js'
 import { createUser, createForm, createField, createResponse } from './helpers.js'
-import { stripeClient } from '../../src/services/stripe.js'
+import { reconcileSubscription, stripeClient } from '../../src/services/stripe.js'
 import { PLANS } from '../../src/services/plans.js'
 import {
   subscription,
@@ -196,6 +196,24 @@ describe('stripe subscriptions', () => {
       expect(now.subscription?.updatedAt).toEqual(after.subscription?.updatedAt)
       expect(await prisma.stripeEvent.count()).toBe(1)
     })
+  })
+
+  it('does not leave an event claimed when applying it fails', async () => {
+    const state = {
+      organizationId: 'no-such-organization',
+      stripeCustomerId: 'cus_rollback',
+      stripeSubscriptionId: 'sub_rollback',
+      status: 'active',
+      priceId: null,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      quantity: null
+    }
+
+    await expect(
+      reconcileSubscription(state, { id: 'evt_rollback', type: 'customer.subscription.updated' })
+    ).rejects.toThrow()
+    expect(await prisma.stripeEvent.count()).toBe(0)
   })
 
   describe('order is not guaranteed, so handlers must be state-setting', () => {

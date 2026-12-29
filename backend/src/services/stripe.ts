@@ -1,4 +1,5 @@
 import Stripe from 'stripe'
+import type { Prisma } from '@prisma/client'
 import { prisma } from './db.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { DEFAULT_PLAN_KEY, type PlanKey } from './plans.js'
@@ -309,9 +310,11 @@ export function subscriptionStateFrom(
  * makes the database equal to it. That is what makes it safe under Stripe's
  * actual delivery guarantees, which are at-least-once and unordered: replaying
  * an event writes the same values a second time, and an event arriving out of
- * order writes the state that event carried. The idempotency record in
- * `markEventProcessed` stops the replay before it gets here; this shape is why
- * it would be harmless even if it did not.
+ * order writes the state that event carried.
+ *
+ * Given an `event`, it claims it in the same transaction and returns `null` for
+ * one already applied. Claiming it earlier would lose it: a failure in between
+ * leaves it marked as done, and Stripe's retry is discarded as a duplicate.
  *
  * The `Subscription` row and `Organization.planKey` move together or not at
  * all. Two separate writes would leave a window — and, on a failure, a permanent
@@ -324,10 +327,15 @@ export function subscriptionStateFrom(
  * break them. The limit refuses the *sixth*, which `assertCanPublishForm`
  * already does without any change.
  */
-export async function reconcileSubscription(state: SubscriptionState): Promise<PlanKey> {
+export async function reconcileSubscription(
+  state: SubscriptionState,
+  event?: { id: string; type: string }
+): Promise<PlanKey | null> {
   const planKey = planKeyForStatus(state.status, state.priceId)
 
-  await prisma.$transaction(async tx => {
+  return prisma.$transaction(async tx => {
+    if (event && !(await claimEvent(event.id, event.type, tx))) return null
+
     await tx.subscription.upsert({
       where: { organizationId: state.organizationId },
       create: {
@@ -356,9 +364,9 @@ export async function reconcileSubscription(state: SubscriptionState): Promise<P
       where: { id: state.organizationId },
       data: { planKey }
     })
-  })
 
-  return planKey
+    return planKey
+  })
 }
 
 /**
@@ -434,22 +442,30 @@ export async function cancelSubscriptionsForOrganizations(organizationIds: strin
 /**
  * Claims a Stripe event id, returning `false` if it has already been processed.
  *
- * Insert-and-catch rather than read-then-insert: two concurrent deliveries of
+ * Insert-and-count rather than read-then-insert: two concurrent deliveries of
  * the same event — which is exactly what Stripe's retry does when the first
  * attempt is merely slow — both pass a read check and both do the work. The
- * primary key is Stripe's own `event.id`, so the second insert collides and
- * this returns `false`.
+ * primary key is Stripe's own `event.id`, so the second insert is skipped and
+ * this returns `false`. Any other failure throws, so Stripe tries again.
  */
-export async function claimEvent(eventId: string, type: string): Promise<boolean> {
-  try {
-    await prisma.stripeEvent.create({ data: { id: eventId, type } })
-    return true
-  } catch {
-    // The only realistic failure is the unique violation this exists to catch.
-    // Treating any failure as "already processed" is the safe direction: the
-    // alternative is running a handler twice.
-    return false
-  }
+export async function claimEvent(
+  eventId: string,
+  type: string,
+  tx: Prisma.TransactionClient = prisma
+): Promise<boolean> {
+  const { count } = await tx.stripeEvent.createMany({
+    data: [{ id: eventId, type }],
+    skipDuplicates: true
+  })
+  return count === 1
+}
+
+/** Records an event nothing will be written for, so a redelivery stops here. */
+async function ignoreEvent(
+  event: Stripe.Event,
+  reason: 'unhandled-type' | 'unknown-organization'
+): Promise<HandledEvent> {
+  return { processed: false, reason: (await claimEvent(event.id, event.type)) ? reason : 'duplicate' }
 }
 
 /**
@@ -528,13 +544,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<HandledEve
   // comment for why a version mismatch is logged rather than refused.
   assertKnownApiVersion(event.api_version)
 
-  if (!(await claimEvent(event.id, event.type))) {
-    return { processed: false, reason: 'duplicate' }
-  }
-
-  if (!HANDLED_EVENTS.has(event.type)) {
-    return { processed: false, reason: 'unhandled-type' }
-  }
+  if (!HANDLED_EVENTS.has(event.type)) return ignoreEvent(event, 'unhandled-type')
 
   const stripe = stripeClient()
 
@@ -555,7 +565,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<HandledEve
     if (!subscriptionId) {
       // A completed Checkout with no subscription is a one-off payment. This
       // application does not sell any, so there is nothing to do.
-      return { processed: false, reason: 'unhandled-type' }
+      return ignoreEvent(event, 'unhandled-type')
     }
 
     subscription = await stripe.subscriptions.retrieve(subscriptionId)
@@ -575,12 +585,12 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<HandledEve
       `application knows: metadata="${metadataOrganizationId ?? ''}", ` +
       `customer="${stripeCustomerId ?? ''}".`
     )
-    return { processed: false, reason: 'unknown-organization' }
+    return ignoreEvent(event, 'unknown-organization')
   }
 
-  const planKey = await reconcileSubscription(subscriptionStateFrom(organizationId, subscription))
+  const planKey = await reconcileSubscription(subscriptionStateFrom(organizationId, subscription), event)
 
-  return { processed: true, planKey }
+  return planKey ? { processed: true, planKey } : { processed: false, reason: 'duplicate' }
 }
 
 /**

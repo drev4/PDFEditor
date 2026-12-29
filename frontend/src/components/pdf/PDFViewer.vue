@@ -190,7 +190,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, onBeforeUnmount, nextTick, shallowRef } from 'vue'
-import * as pdfjsLib from 'pdfjs-dist'
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { useDocumentStore } from '@/stores/document.store'
 import { useDrawingStore } from '@/stores/drawing.store'
 import { useEditorStore } from '@/stores/editor.store'
@@ -210,9 +210,11 @@ import { useFormFieldsStore } from '@/stores/formFields.store'
 import { usePDFFieldsLoader } from '@/composables/usePDFFieldsLoader'
 import { BASE_SCALE, displayScaleOf } from '@/utils/pdfCoordinates'
 
-// Configure PDF.js worker
+// Configure PDF.js worker. The legacy build, here and in every import: the
+// default one needs `Map.getOrInsertComputed`, and respondents open public
+// forms in browsers that do not have it.
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.mjs',
+  'pdfjs-dist/legacy/build/pdf.worker.min.mjs',
   import.meta.url
 ).href
 

@@ -71,6 +71,34 @@ test.describe('Public Form Submission', () => {
         })).toBe(true);
     });
 
+    // pdf.js decodes scanned pages with files it fetches while rendering. When it
+    // cannot find them the page is blank and nothing else fails. The fixture is
+    // one fax-encoded image, solid black.
+    test('draws a scanned document', async ({ page, request }) => {
+        const scanned = await createPublishedForm(request, 'Your answer', 'scanned.pdf');
+        await page.goto(`/form/${scanned.shareId}`);
+
+        await expect.poll(() => page.evaluate(() => {
+            const canvas = document.querySelector<HTMLCanvasElement>('.page-paper');
+            if (!canvas?.width) return null;
+            return [...canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data];
+        }), { timeout: 30000 }).toEqual([0, 0, 0, 255]);
+    });
+
+    // The PDF's own fields are drawn by the overlay, so the canvas must not show
+    // them too. This fixture holds one checkbox and nothing else.
+    test("leaves the PDF's own checkbox off the canvas", async ({ page, request }) => {
+        const withCheckbox = await createPublishedForm(request, 'Your answer', 'checkbox-field.pdf');
+        await page.goto(`/form/${withCheckbox.shareId}`);
+
+        await expect.poll(() => page.evaluate(() => {
+            const canvas = document.querySelector<HTMLCanvasElement>('.page-paper');
+            if (!canvas?.width) return null;
+            const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+            return data.every(channel => channel === 255);
+        }), { timeout: 30000 }).toBe(true);
+    });
+
     // features/0054, end to end: the author turns the setting on, the notice
     // says so, confirming is blocked until a name is typed, and the stored
     // response carries the normalised name.

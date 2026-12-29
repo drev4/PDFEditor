@@ -51,6 +51,10 @@ Both workspaces ship a committed `.env.example`; the real `.env` files are gitig
 | `RATE_LIMIT_REFRESH_MAX` | no | `60` | Session refreshes per window per IP |
 | `RATE_LIMIT_EXPORT_MAX` | no | `5` | Organization exports per window, counted **per user** rather than per address — the route is authenticated, so the address is the wrong identity to spend |
 | `RATE_LIMIT_EXPORT_WINDOW_MS` | no | `3600000` (1 hour) | |
+| `RATE_LIMIT_UPLOAD_MAX` | no | `60` | PDF uploads per window **per user**. Every save of an edited document is an upload |
+| `RATE_LIMIT_UPLOAD_WINDOW_MS` | no | `900000` (15 min) | |
+| `RATE_LIMIT_ACCOUNT_DELETE_MAX` | no | `10` | Attempts to delete an account per window **per user**: each one checks the password |
+| `RATE_LIMIT_ACCOUNT_DELETE_WINDOW_MS` | no | `900000` (15 min) | |
 | `RATE_LIMIT_REFRESH_WINDOW_MS` | no | `900000` (15 min) | |
 | `PORT` | no | `3000` | |
 | `LOG_LEVEL` | no | `info` (`silent` under `NODE_ENV=test`) | `pino`'s level ([`features/0025`](../../features/0025-structured-logging.md)). `NODE_ENV=development` also switches the output to human-readable; anything else is one JSON object per line — see [Observability](#observability) |
@@ -154,7 +158,7 @@ Rate limiting is counting in-memory (per process; correct at one replica, and th
 
 **More than one API replica means `REDIS_URL`.** It is also what closes the cross-replica embed race — see the queue section above — so the rule is one line: scaling out is not supported without Redis and a worker.
 
-**A Redis outage rejects limited requests; it does not let them through.** `passOnStoreError` is `false`, deliberately and with the argument written down in [07-security](./07-security-and-privacy.md). In practice: while Redis is unreachable, login, registration, session refresh, invitation acceptance and public form submission answer `5xx` in about two seconds each, and everything else in the product keeps working. **The rollback is one step** — empty `REDIS_URL` and restart, which returns that process to per-instance limits rather than to none. Do not "fix" an outage by flipping `passOnStoreError`.
+**A Redis outage rejects limited requests; it does not let them through.** `passOnStoreError` is `false`, deliberately and with the argument written down in [07-security](./07-security-and-privacy.md). In practice: while Redis is unreachable, login, registration, session refresh, invitation acceptance, public form submission, organization export, account deletion and `/api/v1` answer `5xx` in about two seconds each, and everything else in the product keeps working — uploads included, uncounted. **The rollback is one step** — empty `REDIS_URL` and restart, which returns that process to per-instance limits rather than to none. Do not "fix" an outage by flipping `passOnStoreError`.
 
 **Clearing one locked-out identity.** Counters now survive a restart, so bouncing the API no longer unlocks anybody — that used to be the accidental remedy and it is gone. There is no self-service unlock and no admin endpoint; the keys are plain and can be inspected and deleted directly:
 
@@ -372,7 +376,7 @@ The SaaS schema changes in [10-saas-roadmap.md](./10-saas-roadmap.md) — `Organ
 
 `.github/workflows/test.yml`, on push and PR to `main` and `develop`. Every job takes its Node version from **`.nvmrc`** via `node-version-file` — the version is written in exactly one place. A superseded run is cancelled (`concurrency` with `cancel-in-progress`).
 
-- **`unit-tests`** — `npm ci`, `npm run check:node`, then **type check and build both workspaces** (`npm run build --workspace=frontend`, which runs `vue-tsc`, and `tsc --noEmit --project backend/tsconfig.json`), then the frontend and backend suites with coverage, uploaded to Codecov (`fail_ci_if_error: false`) and archived.
+- **`unit-tests`** — `npm ci`, `npm run check:node`, then **type check and build both workspaces** (`npm run build --workspace=frontend`, which runs `vue-tsc`, and `tsc --noEmit` run with the backend's own TypeScript), then the frontend and backend suites with coverage, uploaded to Codecov (`fail_ci_if_error: false`) and archived.
 - **`integration-tests`** — a `postgres:16` service, `npm ci`, **`prisma generate`**, `npm run test:integration --workspace=backend`, which applies the migrations itself. See [09-quality-and-testing.md](./09-quality-and-testing.md#backend-database-backed-tests).
 - **`e2e-tests`** — a `postgres:16` service, `npm ci`, **`prisma generate`**, cached Chromium, `prisma migrate deploy`, `npm run test:e2e`, Playwright report archived.
 

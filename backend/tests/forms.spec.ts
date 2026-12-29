@@ -72,6 +72,24 @@ describe('Forms Routes', () => {
     })
   })
 
+  describe('GET /api/forms/:id/responses', () => {
+    it.each([
+      ['limit=1000000', { take: 100, skip: 0 }],
+      ['limit=-5&offset=-5', { take: 20, skip: 0 }],
+      ['limit=50&offset=40', { take: 50, skip: 40 }]
+    ])('bounds the page asked for with %s', async (query, page) => {
+      prismaMock.form.findFirst.mockResolvedValue(mockForm as any)
+      prismaMock.response.count.mockResolvedValue(0)
+      prismaMock.response.findMany.mockResolvedValue([])
+      prismaMock.field.findMany.mockResolvedValue([])
+
+      const res = await request(app).get(`/api/forms/form-1/responses?${query}`)
+
+      expect(res.status).toBe(200)
+      expect(prismaMock.response.findMany).toHaveBeenCalledWith(expect.objectContaining(page))
+    })
+  })
+
   describe('POST /api/forms', () => {
     it('should create a new form', async () => {
       // Creating a form now resolves the caller's organization first — see

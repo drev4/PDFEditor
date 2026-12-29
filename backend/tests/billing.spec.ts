@@ -514,7 +514,7 @@ describe('stripe billing', () => {
 
     beforeEach(() => {
       // Not a duplicate, and the organization resolves.
-      prismaMock.stripeEvent.create.mockResolvedValue({} as any)
+      prismaMock.stripeEvent.createMany.mockResolvedValue({ count: 1 })
       prismaMock.organization.findUnique.mockResolvedValue({ id: 'org-1' } as any)
       prismaMock.$transaction.mockImplementation(async (fn: any) => fn(prismaMock))
     })
@@ -536,6 +536,28 @@ describe('stripe billing', () => {
         expect.objectContaining({ where: { id: 'org-1' }, data: { planKey: 'pro' } })
       )
       expect(prismaMock.subscription.upsert).toHaveBeenCalled()
+    })
+
+    it('applies the retry of an event whose first delivery failed', async () => {
+      stripeCalls.retrieveSubscription.mockRejectedValueOnce(new Error('Stripe timeout'))
+      stripeCalls.retrieveSubscription.mockResolvedValue(subscription({ organizationId: 'org-1' }))
+      const event = checkoutCompletedEvent('org-1')
+
+      expect((await deliver(event)).status).toBe(500)
+      expect(prismaMock.stripeEvent.createMany).not.toHaveBeenCalled()
+
+      expect((await deliver(event)).body).toEqual({ received: true, processed: true })
+    })
+
+    it('does not take a database failure for a duplicate', async () => {
+      prismaMock.stripeEvent.createMany.mockRejectedValue(new Error('connection lost'))
+
+      const response = await deliver(
+        subscriptionEvent('customer.subscription.updated', subscription({ organizationId: 'org-1' }))
+      )
+
+      // Not a 200: that would tell Stripe never to send it again.
+      expect(response.status).toBe(500)
     })
 
     it('ignores a completed checkout that bought no subscription', async () => {
@@ -589,9 +611,8 @@ describe('stripe billing', () => {
     })
 
     it('does not re-enter the handler for an event id already seen', async () => {
-      // `claimEvent` treats any insert failure as "already processed" — the
-      // realistic one being the primary-key collision on Stripe's event id.
-      prismaMock.stripeEvent.create.mockRejectedValue(new Error('unique violation'))
+      // The insert was skipped: Stripe's event id is already in the table.
+      prismaMock.stripeEvent.createMany.mockResolvedValue({ count: 0 })
 
       const response = await deliver(
         subscriptionEvent('customer.subscription.updated', subscription({ organizationId: 'org-1' }))
@@ -667,7 +688,7 @@ describe('stripe billing', () => {
 
       expect(response.status).toBe(400)
       expect(response.body.error).toBe('Invalid signature')
-      expect(prismaMock.stripeEvent.create).not.toHaveBeenCalled()
+      expect(prismaMock.stripeEvent.createMany).not.toHaveBeenCalled()
     })
 
     it('refuses a forged signature', async () => {
@@ -682,7 +703,7 @@ describe('stripe billing', () => {
       // scheme and the digest failed is useful to an attacker and useless to
       // Stripe, which retries either way.
       expect(response.body.error).toBe('Invalid signature')
-      expect(prismaMock.stripeEvent.create).not.toHaveBeenCalled()
+      expect(prismaMock.stripeEvent.createMany).not.toHaveBeenCalled()
     })
 
     it('carries no rate limiter, and that is deliberate', async () => {
