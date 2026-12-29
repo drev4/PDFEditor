@@ -62,15 +62,21 @@ class ApiError extends Error {
  * invalidates the one before it. The server sees the second as a replay, kills
  * the whole family, and the user is logged out by the very mechanism meant to
  * keep them signed in.
+ *
+ * Tabs share the cookie but not this variable, so `sendRefresh` runs under a
+ * Web Lock: the second tab waits, and then presents the cookie the first one got.
  */
 let refreshInFlight: Promise<boolean> | null = null
 
+async function sendRefresh(): Promise<Response> {
+  const send = () => fetch(`${API_URL}/auth/refresh`, { method: 'POST', credentials: 'include' })
+  // Absent on plain-HTTP origins and very old browsers.
+  return navigator.locks ? navigator.locks.request('session-refresh', send) : send()
+}
+
 function refreshSession(): Promise<boolean> {
   if (!refreshInFlight) {
-    refreshInFlight = fetch(`${API_URL}/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include'
-    })
+    refreshInFlight = sendRefresh()
       .then(async response => {
         if (!response.ok) {
           setAccessToken(null)

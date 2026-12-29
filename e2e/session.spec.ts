@@ -46,6 +46,31 @@ test.describe('Session', () => {
     await expect(page.locator('[data-testid="logout-button"]')).toBeVisible();
   });
 
+  test('two tabs refreshing at once both stay signed in', async ({ page, context }) => {
+    await registerNewUser(page, 'tabs');
+    const other = await context.newPage();
+    await other.goto('/dashboard/forms');
+    await other.waitForLoadState('networkidle');
+
+    const refreshes: number[] = [];
+    context.on('response', r => {
+      if (r.url().includes('/auth/refresh')) refreshes.push(r.status());
+    });
+
+    // They share one cookie, so without taking turns the second refresh is a
+    // replay and ends the session in both.
+    for (let round = 0; round < 5; round++) {
+      await Promise.all([page.reload(), other.reload()]);
+      // Reloading over an unfinished refresh loses its cookie, which is another case.
+      await Promise.all([page.waitForLoadState('networkidle'), other.waitForLoadState('networkidle')]);
+    }
+
+    expect(refreshes.length).toBeGreaterThanOrEqual(10);
+    expect(refreshes.every(status => status === 200)).toBe(true);
+    await expect(page.locator('[data-testid="logout-button"]')).toBeVisible();
+    await expect(other.locator('[data-testid="logout-button"]')).toBeVisible();
+  });
+
   test('keeps the refresh token out of reach of JavaScript', async ({ page }) => {
     await registerNewUser(page, 'httponly');
 
