@@ -46,6 +46,8 @@ The health routes are public, bounded machine probes. Readiness returns `200 {st
 | POST | `/auth/logout` | refresh cookie | — | `204` · `403` cross-site |
 | GET | `/auth/me` | Bearer | — | `200 {user}` · `401` · `404` if the user no longer exists |
 
+**Addresses ignore case.** Registration stores the address in lowercase and login accepts any spelling. Accounts created before that whose addresses differ only in case keep their own spelling, and login tries the address as typed first.
+
 `token` is the **access token**: a JWT signed with `JWT_SECRET`, payload `{userId}`, lifetime `JWT_ACCESS_TTL` (default **15m**). The **refresh token** is never in a response body — it is only ever a `Set-Cookie` (`httpOnly`, `Secure`, `SameSite=Lax`, `Path=/api/auth`). `user` never includes `passwordHash` — every select is explicit.
 
 **`POST /auth/refresh` returns one `401` for every failure** — unknown token, expired token, replayed token — with the same body. That is deliberate: distinguishing them would turn the endpoint into an oracle for probing whether a captured token was ever valid. A replay additionally revokes the whole token family server-side, so the session ends everywhere ([07-security](./07-security-and-privacy.md#the-session-model)).
