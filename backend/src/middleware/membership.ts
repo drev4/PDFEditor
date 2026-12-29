@@ -1,4 +1,5 @@
-import { MembershipRole } from '@prisma/client'
+import { MembershipRole, type Prisma } from '@prisma/client'
+import { lockOrganization } from '../services/entitlements.js'
 import { prisma } from '../services/db.js'
 import { AppError } from './errorHandler.js'
 import type { AuthRequest } from './auth.js'
@@ -140,17 +141,22 @@ export async function requireRole(
  * Call before any change that could remove an owner.
  */
 export async function assertNotLastOwner(
+  tx: Prisma.TransactionClient,
   organizationId: string,
   userId: string,
   action: 'remove' | 'demote'
 ): Promise<void> {
-  const owners = await prisma.membership.count({
+  // Two owners removing each other at once each counted two. Whoever changes an
+  // owner holds the organization first, so the second one counts what is left.
+  await lockOrganization(tx, organizationId)
+
+  const owners = await tx.membership.count({
     where: { organizationId, role: 'owner' }
   })
 
   if (owners > 1) return
 
-  const isTheOwner = await prisma.membership.findFirst({
+  const isTheOwner = await tx.membership.findFirst({
     where: { organizationId, userId, role: 'owner' },
     select: { id: true }
   })

@@ -40,7 +40,7 @@ The health routes are public, bounded machine probes. Readiness returns `200 {st
 | Method | Path | Auth | Body | Response |
 |---|---|---|---|---|
 | GET | `/auth/registration` | — | — | `200 {mode: "open" \| "invite_only"}` |
-| POST | `/auth/register` | — | `{email, password (min 6), name?, code?}` | `201 {user, token}` + `Set-Cookie: refresh_token` · `400` if the email exists or validation fails · `403` when registration is invitation-only and `code` is missing or wrong · `429` when rate limited |
+| POST | `/auth/register` | — | `{email, password (min 8), name?, code?}` | `201 {user, token}` + `Set-Cookie: refresh_token` · `400` if the email exists or validation fails · `403` when registration is invitation-only and `code` is missing or wrong · `429` when rate limited |
 | POST | `/auth/login` | — | `{email, password}` | `200 {user, token}` + `Set-Cookie: refresh_token` · `401 Invalid credentials` · `429` when rate limited |
 | POST | `/auth/refresh` | refresh cookie | — | `200 {token}` + a rotated `Set-Cookie` · `401` · `403` cross-site · `429` when rate limited |
 | POST | `/auth/logout` | refresh cookie | — | `204` · `403` cross-site |
@@ -173,7 +173,7 @@ The role rules and the `404` / `403` split are in [07-security-and-privacy](./07
 | PUT | `/forms/:id` | Bearer + ownership | Partial `{title?, description?, status?, pdfUrl?, settings?}`. **`402`** when `status: 'published'` would exceed the plan's published-form limit. **`400`** when `pdfUrl` names no upload of the form's organization. **Side effect:** a `pdfUrl` naming a *different* key hands the replaced one to `services/pdf-gc.ts` after the write ([`features/0046`](../../features/0046-editor-save-collects-the-replaced-document.md)) — the object goes only if no surviving form still references it, and a storage failure is logged, never returned. **The same condition re-embeds the form's fields into the new document** ([`features/0049`](../../features/0049-every-field-write-re-embeds-the-pdf.md)), so the bytes the editor just saved carry this form's AcroForm and not the uploaded file's |
 | PATCH | `/forms/:id/status` | Bearer + ownership | `{status: 'draft' \| 'published' \| 'closed'}`. **`402`** when publishing would exceed the plan's limit |
 | DELETE | `/forms/:id` | Bearer + ownership | **Cascades to fields and every response.** Irreversible, no soft delete, no export prompt |
-| GET | `/forms/public/:shareId` | — | `200 {form, showBranding}`. Published forms only, **live** fields only. Increments `viewCount`. **Never returns `userId`**, and carries nothing about the owner's plan except `showBranding` — see below. Answers `404` — not `402` — when the owning organization has spent the month's responses, so the form is unavailable before anyone fills it in |
+| GET | `/forms/public/:shareId` | — | `200 {form, showBranding}`, where `form` is exactly `id`, `shareId`, `title`, `description`, `status`, `pdfUrl` and `fields`. Rate limited per IP (`RATE_LIMIT_PUBLIC_FORM_MAX`). Published forms only, **live** fields only. Increments `viewCount`. **Never returns `userId`**, and carries nothing about the owner's plan except `showBranding` — see below. Answers `404` — not `402` — when the owning organization has spent the month's responses, so the form is unavailable before anyone fills it in |
 | GET | `/forms/:id/responses` | Bearer + ownership | Query `limit` (default 20, maximum 100), `offset`. Returns `{responses, fields, pagination: {total, limit, offset}}`. `fields` includes **archived** fields, so an answer to a removed question keeps a labelled column. Each response carries `respondentName` (string or `null`) |
 | GET | `/forms/:id/responses/export` | Bearer + ownership | CSV download, `Content-Disposition: attachment`, UTF-8 BOM, built by `csv-exporter.ts`. Fixed columns `Date Submitted`, `Declared name`, `IP Address`, then one per field. Columns include **archived** fields, under their original label. A cell a spreadsheet would run as a formula gets a leading `'`; signed numbers and phone numbers do not |
 
@@ -341,7 +341,7 @@ Limits, windows and the `trust proxy` hop count are configuration — [08-operat
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| POST | `/upload` | Bearer + membership | Multipart, field name `pdf`. Multer: 10 MB limit, `application/pdf` mimetype filter; a document whose compressed objects expand past 8 MB while being parsed is a `400`, stored to `uploads/pdfs/<nanoid(12)>-<timestamp>.pdf`. **`404`** when the caller is in no organization — an upload has to land in one ([`features/0039`](../../features/0039-uploads-belong-to-an-organization.md)). **`429`** past `RATE_LIMIT_UPLOAD_MAX`, counted per user |
+| POST | `/upload` | Bearer + membership | Multipart, field name `pdf`. Multer: 10 MB limit (`413`), `application/pdf` mimetype filter (`400`); a document whose compressed objects expand past 8 MB while being parsed is a `400`, stored to `uploads/pdfs/<nanoid(12)>-<timestamp>.pdf`. **`404`** when the caller is in no organization — an upload has to land in one ([`features/0039`](../../features/0039-uploads-belong-to-an-organization.md)). **`429`** past `RATE_LIMIT_UPLOAD_MAX`, counted per user |
 
 Then: `pdfProcessor.validatePDF` — on failure the file is deleted and the request fails with `400`. Then `extractFieldsFromPDF` — best-effort, a failure is logged and the upload still succeeds with `fields: []`.
 
@@ -385,7 +385,7 @@ Keys are minted from the internal API (below), belong to an **organization** rat
 | `GET /api/v1/forms` | `{ data: Form[], pagination }` — the calling organization's forms, newest first |
 | `GET /api/v1/forms/:id` | One form plus its live `fields`; `404` if it belongs to anybody else |
 | `GET /api/v1/forms/:id/responses` | `{ data: Response[], pagination }`, answers keyed by **field name**. Each response is `{ id, submittedAt, respondentName, answers }`; `respondentName` is the declared, unverified name or `null` — added by [`features/0054`](../../features/0054-declared-respondent-name.md), an additive change |
-| `GET /api/v1/forms/:id/responses.csv` | The same export the SPA downloads, unpaginated, including the `'` in front of formula-like cells. The JSON endpoint returns every answer as typed |
+| `GET /api/v1/forms/:id/responses.csv` | The same export the SPA downloads, unpaginated, with every value as typed: no `'` in front of what a spreadsheet would read as a formula, because its reader is a program |
 
 `Form` is `{ id, title, description, status, shareId, createdAt, updatedAt }` and `Field` is `{ id, name, label, type, required, order, options?, archived }`. **Field ids are stable across saves** ([`features/0001`](../../features/0001-stable-field-ids-and-safe-bulk-save.md)), which is what makes them safe for an integration to store. `archived: true` means the question is no longer asked but its past answers remain.
 

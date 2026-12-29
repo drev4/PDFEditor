@@ -66,52 +66,46 @@ export const MAX_RESPONSE_BYTES = 4 * 1024
  * dependency bump.
  */
 export function isBlockedAddress(address: string): boolean {
-  // `::ffff:127.0.0.1` is a v4 address wearing a v6 hat, and it connects to
-  // exactly what the v4 form does.
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)
-  if (mapped) return isBlockedAddress(mapped[1] as string)
-
-  const version = net.isIP(address)
-  if (version === 4) return isBlockedV4(address)
-  if (version === 6) return isBlockedV6(address)
-
-  // Not an address at all. Refusing is the safe direction: everything that
-  // reaches here has already been through `dns.lookup`.
-  return true
+  const bare = address.split('%')[0] as string
+  const version = net.isIP(bare)
+  // Not an address at all: refusing is the only safe reading.
+  if (version === 0) return true
+  // `BlockList` applies the IPv4 ranges to `::ffff:` addresses by itself.
+  return BLOCKED.check(bare, version === 4 ? 'ipv4' : 'ipv6')
 }
 
-function isBlockedV4(address: string): boolean {
-  const parts = address.split('.').map(Number)
-  if (parts.length !== 4 || parts.some(part => !Number.isInteger(part) || part < 0 || part > 255)) {
-    return true
-  }
-
-  const [a, b] = parts as [number, number, number, number]
-
-  if (a === 0) return true                          // "this host on this network"
-  if (a === 10) return true                         // private
-  if (a === 127) return true                        // loopback, the whole /8
-  if (a === 169 && b === 254) return true           // link-local, incl. cloud metadata
-  if (a === 172 && b >= 16 && b <= 31) return true  // private
-  if (a === 192 && b === 168) return true           // private
-  if (a === 100 && b >= 64 && b <= 127) return true // carrier-grade NAT
-  if (a === 192 && b === 0) return true             // IETF protocol assignments
-  if (a >= 224) return true                         // multicast and reserved
-
-  return false
-}
-
-function isBlockedV6(address: string): boolean {
-  const value = address.toLowerCase().split('%')[0] as string
-
-  if (value === '::' || value === '::1') return true      // unspecified, loopback
-  if (value.startsWith('fe8') || value.startsWith('fe9')) return true
-  if (value.startsWith('fea') || value.startsWith('feb')) return true // link-local fe80::/10
-  if (value.startsWith('fc') || value.startsWith('fd')) return true   // unique local fc00::/7
-  if (value.startsWith('ff')) return true                             // multicast
-
-  return false
-}
+/**
+ * Everything that is not the public internet. A list of ranges rather than
+ * comparisons on the text of an address, which has more than one spelling.
+ */
+const BLOCKED = new net.BlockList()
+for (const [range, prefix] of [
+  ['0.0.0.0', 8],       // "this host on this network"
+  ['10.0.0.0', 8],      // private
+  ['100.64.0.0', 10],   // carrier-grade NAT
+  ['127.0.0.0', 8],     // loopback
+  ['169.254.0.0', 16],  // link-local, incl. cloud metadata
+  ['172.16.0.0', 12],   // private
+  ['192.0.0.0', 16],    // IETF protocol assignments and documentation
+  ['192.168.0.0', 16],  // private
+  ['198.18.0.0', 15],   // benchmarking
+  ['198.51.100.0', 24], // documentation
+  ['203.0.113.0', 24],  // documentation
+  ['224.0.0.0', 3]      // multicast and reserved
+] as const) BLOCKED.addSubnet(range, prefix, 'ipv4')
+for (const [range, prefix] of [
+  ['::', 96],           // unspecified, loopback and IPv4-compatible
+  ['64:ff9b::', 96],    // NAT64: an IPv4 address in disguise
+  ['64:ff9b:1::', 48],  // the same, local use
+  ['100::', 64],        // discard
+  ['2001::', 32],       // Teredo, which also carries an IPv4 address
+  ['2001:db8::', 32],   // documentation
+  ['2002::', 16],       // 6to4, likewise
+  ['fc00::', 7],        // unique local
+  ['fe80::', 10],       // link-local
+  ['fec0::', 10],       // site-local, deprecated and still routed by some
+  ['ff00::', 8]         // multicast
+] as const) BLOCKED.addSubnet(range, prefix, 'ipv6')
 
 export interface DeliverableUrl {
   url: URL

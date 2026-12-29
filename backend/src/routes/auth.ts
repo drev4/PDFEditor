@@ -22,15 +22,19 @@ import {
   clearRefreshCookie
 } from '../services/session-cookie.js'
 import { normalizeEmail } from '../services/invitation.js'
+import { newPasswordSchema } from '../services/password.js'
 import { organizationSlug, personalOrganizationName } from '../services/organization.js'
 import { asyncHandler } from '../middleware/asyncHandler.js'
 import { registrationMode, registrationIsClosed, codeMatches } from '../config/registration.js'
 
 export const authRouter = Router()
 
+/** A real hash, at the cost everything else uses, of a password nobody knows. */
+const NOBODYS_HASH = '$2b$10$qwjDo1/kwNsH0W7kfaCGSOg0g7HZCeMPcGPHaE3k4EwK.zt6qSZ2S'
+
 const registerSchema = z.object({
   email: z.string().email().transform(normalizeEmail),
-  password: z.string().min(6),
+  password: newPasswordSchema,
   name: z.string().optional(),
   /**
    * The private beta's signup code (features/0033). Optional in the schema in
@@ -174,12 +178,10 @@ authRouter.post('/login', loginRateLimit, asyncHandler(async (req, res, next) =>
   const user =
     (await prisma.user.findUnique({ where: { email } })) ??
     (await prisma.user.findUnique({ where: { email: normalizeEmail(email) } }))
-  if (!user) {
-    throw new AppError(401, 'Invalid credentials')
-  }
-
-  const validPassword = await bcrypt.compare(password, user.passwordHash)
-  if (!validPassword) {
+  // Compared even when there is nobody to compare with: answering at once for an
+  // unknown address told anybody with a clock which addresses have an account.
+  const validPassword = await bcrypt.compare(password, user?.passwordHash ?? NOBODYS_HASH)
+  if (!user || !validPassword) {
     throw new AppError(401, 'Invalid credentials')
   }
 

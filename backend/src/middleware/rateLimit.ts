@@ -55,6 +55,7 @@ function rateLimitClient(): Promise<Redis> {
  */
 export type LimiterName =
   | 'login' | 'register' | 'refresh' | 'invitation' | 'responses' | 'api' | 'export' | 'upload' | 'accountDelete'
+  | 'publicForm'
 
 interface LimiterConfig {
   /** Environment variable holding the window length, in milliseconds. */
@@ -220,6 +221,20 @@ const LIMITERS: Record<LimiterName, LimiterConfig> = {
     message: 'Too many attempts to delete this account. Please wait a few minutes and try again.'
   },
 
+  /**
+   * `GET /api/forms/public/:shareId` - each read writes the view count and signs
+   * a document. Generous on purpose: a whole school may share one address.
+   */
+  publicForm: {
+    windowEnv: 'RATE_LIMIT_PUBLIC_FORM_WINDOW_MS',
+    windowDefault: 10 * MINUTE,
+    limitEnv: 'RATE_LIMIT_PUBLIC_FORM_MAX',
+    limitDefault: 600,
+    // Reading a form is what the product is for; a Redis outage must not stop it.
+    passOnStoreError: true,
+    message: 'Too many requests from this address. Please try again in a few minutes.'
+  },
+
   /** `POST /api/responses` - garbage submissions into a published form. */
   responses: {
     windowEnv: 'RATE_LIMIT_RESPONSES_WINDOW_MS',
@@ -367,6 +382,7 @@ export const apiRateLimit = buildRateLimiter('api')
 export const exportRateLimit = buildRateLimiter('export')
 export const uploadRateLimit = buildRateLimiter('upload')
 export const accountDeleteRateLimit = buildRateLimiter('accountDelete')
+export const publicFormRateLimit = buildRateLimiter('publicForm')
 
 /**
  * Clears every limiter's hit counts. For tests only — the suites share one

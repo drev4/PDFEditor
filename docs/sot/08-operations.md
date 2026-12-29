@@ -67,6 +67,7 @@ Both workspaces ship a committed `.env.example`; the real `.env` files are gitig
 | `RATE_LIMIT_UPLOAD_WINDOW_MS` | no | `900000` (15 min) | |
 | `RATE_LIMIT_ACCOUNT_DELETE_MAX` | no | `10` | Attempts to delete an account per window **per user**: each one checks the password |
 | `RATE_LIMIT_ACCOUNT_DELETE_WINDOW_MS` | no | `900000` (15 min) | |
+| `RATE_LIMIT_PUBLIC_FORM_MAX` / `_WINDOW_MS` | no | `600` / `600000` (10 min) | Reads of a public form, per IP |
 | `RATE_LIMIT_REFRESH_WINDOW_MS` | no | `900000` (15 min) | |
 | `PORT` | no | `3000` | |
 | `LOG_LEVEL` | no | `info` (`silent` under `NODE_ENV=test`) | `pino`'s level ([`features/0025`](../../features/0025-structured-logging.md)). `NODE_ENV=development` also switches the output to human-readable; anything else is one JSON object per line — see [Observability](#observability) |

@@ -1,3 +1,4 @@
+import { MulterError } from 'multer'
 import { Request, Response, NextFunction } from 'express'
 import { ZodError } from 'zod'
 import { logger } from '../services/logger.js'
@@ -11,6 +12,23 @@ export class AppError extends Error {
     super(message)
     this.name = 'AppError'
   }
+}
+
+/**
+ * What the body parsers throw is the client's mistake, and they are not
+ * `AppError`s: a truncated JSON or a file over the limit answered `500` and was
+ * reported as our failure, which let anybody fill the error tracker.
+ */
+function asClientError(err: Error): Error {
+  if (err instanceof MulterError) {
+    return err.code === 'LIMIT_FILE_SIZE'
+      ? new AppError(413, 'The file is too large. The limit is 10 MB.')
+      : new AppError(400, 'Invalid upload')
+  }
+  // `http-errors`, from express.json, express.raw and the URL decoder.
+  const status = (err as { status?: unknown }).status
+  if (err instanceof AppError || typeof status !== 'number' || status < 400 || status > 499) return err
+  return new AppError(status, status === 413 ? 'The request is too large' : 'Malformed request')
 }
 
 /**
@@ -41,6 +59,7 @@ export function errorHandler(
   res: Response,
   next: NextFunction
 ) {
+  err = asClientError(err)
   const isExpectedClientError = err instanceof AppError && err.statusCode < 500
   // `req.log` when the request reached `requestLog` — which is every route, but
   // not an error thrown before the middleware runs.

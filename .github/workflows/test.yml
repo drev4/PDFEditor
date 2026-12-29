@@ -7,6 +7,11 @@ on:
     branches: [main, develop]
 
 # A superseded run tells you nothing and costs minutes. Keep only the newest.
+# The jobs only read the code. Without this the token has whatever the
+# repository's default is, and every dependency's install script can use it.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

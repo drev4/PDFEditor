@@ -6,6 +6,7 @@ import { AppError } from '../middleware/errorHandler.js'
 import { authenticate, AuthRequest } from '../middleware/auth.js'
 import { accountDeleteRateLimit } from '../middleware/rateLimit.js'
 import { asyncHandler } from '../middleware/asyncHandler.js'
+import { lockOrganization } from '../services/entitlements.js'
 import { clearRefreshCookie } from '../services/session-cookie.js'
 import { cancelSubscriptionsForOrganizations } from '../services/stripe.js'
 import { collectOrphanDocuments, keysReferencedBy } from '../services/pdf-gc.js'
@@ -149,6 +150,15 @@ accountRouter.delete('/', authenticate, accountDeleteRateLimit, asyncHandler(asy
   }
 
   await prisma.$transaction(async tx => {
+    // Counted again under the lock: somebody may have accepted an invitation
+    // since the check above, and their organization would go with this account.
+    for (const id of [...organizationIds].sort()) {
+      await lockOrganization(tx, id)
+      if (await tx.membership.count({ where: { organizationId: id } }) !== 1) {
+        throw new AppError(409, 'Somebody has just joined your organization. Nothing was deleted; please try again.')
+      }
+    }
+
     // The organizations first: each cascades its forms, fields, responses,
     // answers, counters, keys, endpoints and subscription row. Then the user,
     // which cascades the remaining memberships and every refresh token.

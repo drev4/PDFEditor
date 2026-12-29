@@ -1,3 +1,4 @@
+import { AppError } from './errorHandler.js'
 import multer from 'multer'
 import { nanoid } from 'nanoid'
 
@@ -41,7 +42,7 @@ const fileFilter = (req: Express.Request, file: Express.Multer.File, cb: multer.
   if (file.mimetype === 'application/pdf') {
     cb(null, true)
   } else {
-    cb(new Error('Only PDF files are allowed'))
+    cb(new AppError(400, 'Only PDF files are allowed'))
   }
 }
 
@@ -50,6 +51,9 @@ export const upload = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 10 * 1024 * 1024
+    fileSize: 10 * 1024 * 1024,
+    files: 1,
+    fields: 10,
+    fieldSize: 1024
   }
 })
