@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { PDFDocument } from 'pdf-lib'
 import { pdfProcessor } from '../src/services/pdf-processor.js'
 import fs from 'fs'
@@ -53,6 +53,29 @@ describe('PDFProcessor', () => {
       const pdf = paddedPdf(padding, streams)
       expect(pdf.length).toBeLessThan(100 * 1024)
       expect(await pdfProcessor.validatePDF(pdf)).toBe(false)
+    })
+
+    it('parses one document at a time, and goes on after a bad one', async () => {
+      const load = PDFDocument.load.bind(PDFDocument)
+      let open = 0
+      let most = 0
+      const spy = vi.spyOn(PDFDocument, 'load').mockImplementation(async (...args) => {
+        most = Math.max(most, ++open)
+        try {
+          return await load(...args)
+        } finally {
+          open--
+        }
+      })
+
+      const good = paddedPdf(1024)
+      const results = await Promise.all(
+        [good, Buffer.from('nope'), good, good].map(pdf => pdfProcessor.validatePDF(pdf))
+      )
+      spy.mockRestore()
+
+      expect(results).toEqual([true, false, true, true])
+      expect(most).toBe(1)
     })
 
     it('should reject an empty buffer', async () => {

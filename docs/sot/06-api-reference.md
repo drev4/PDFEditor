@@ -103,7 +103,7 @@ Both cookie-authenticated routes carry the CSRF guard and answer `403 {error: "C
 
 | Method | Path | Auth | Body | Response |
 |---|---|---|---|---|
-| DELETE | `/account` | Bearer | `{password}` | `200 {message}` + a cleared refresh cookie · `400` no password · `401` wrong password · `409` last owner of an organization that still has members or pending invitations · `502` the payment provider refused to cancel · `404` the user no longer exists |
+| DELETE | `/account` | Bearer | `{password}` | `200 {message}` + a cleared refresh cookie · `400` no password · `401` wrong password · `409` last owner of an organization that still has members or pending invitations · `502` the payment provider refused to cancel · `404` the user no longer exists · `429` past `RATE_LIMIT_ACCOUNT_DELETE_MAX` attempts, counted per user |
 
 **The password is re-authentication, not authorization.** The Bearer token proves the session; a borrowed laptop has one. This is the only endpoint in the product that destroys collected responses with no undo, so it asks who is at the keyboard.
 
@@ -172,7 +172,7 @@ The role rules and the `404` / `403` split are in [07-security-and-privacy](./07
 | PATCH | `/forms/:id/status` | Bearer + ownership | `{status: 'draft' \| 'published' \| 'closed'}`. **`402`** when publishing would exceed the plan's limit |
 | DELETE | `/forms/:id` | Bearer + ownership | **Cascades to fields and every response.** Irreversible, no soft delete, no export prompt |
 | GET | `/forms/public/:shareId` | — | `200 {form, showBranding}`. Published forms only, **live** fields only. Increments `viewCount`. **Never returns `userId`**, and carries nothing about the owner's plan except `showBranding` — see below. Answers `404` — not `402` — when the owning organization has spent the month's responses, so the form is unavailable before anyone fills it in |
-| GET | `/forms/:id/responses` | Bearer + ownership | Query `limit`, `offset`. Returns `{responses, fields, pagination: {total, limit, offset}}`. `fields` includes **archived** fields, so an answer to a removed question keeps a labelled column. Each response carries `respondentName` (string or `null`) |
+| GET | `/forms/:id/responses` | Bearer + ownership | Query `limit` (default 20, maximum 100), `offset`. Returns `{responses, fields, pagination: {total, limit, offset}}`. `fields` includes **archived** fields, so an answer to a removed question keeps a labelled column. Each response carries `respondentName` (string or `null`) |
 | GET | `/forms/:id/responses/export` | Bearer + ownership | CSV download, `Content-Disposition: attachment`, UTF-8 BOM, built by `csv-exporter.ts`. Fixed columns `Date Submitted`, `Declared name`, `IP Address`, then one per field. Columns include **archived** fields, under their original label. A cell a spreadsheet would run as a formula gets a leading `'`; signed numbers and phone numbers do not |
 
 Ownership is `verifyFormOwnership` (`middleware/formOwnership.ts`): **404, not 403**, when the form exists but belongs to another user, so the API does not confirm the existence of other people's resources.
@@ -339,7 +339,7 @@ Limits, windows and the `trust proxy` hop count are configuration — [08-operat
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| POST | `/upload` | Bearer + membership | Multipart, field name `pdf`. Multer: 10 MB limit, `application/pdf` mimetype filter; a document whose compressed objects expand past 8 MB while being parsed is a `400`, stored to `uploads/pdfs/<nanoid(12)>-<timestamp>.pdf`. **`404`** when the caller is in no organization — an upload has to land in one ([`features/0039`](../../features/0039-uploads-belong-to-an-organization.md)) |
+| POST | `/upload` | Bearer + membership | Multipart, field name `pdf`. Multer: 10 MB limit, `application/pdf` mimetype filter; a document whose compressed objects expand past 8 MB while being parsed is a `400`, stored to `uploads/pdfs/<nanoid(12)>-<timestamp>.pdf`. **`404`** when the caller is in no organization — an upload has to land in one ([`features/0039`](../../features/0039-uploads-belong-to-an-organization.md)). **`429`** past `RATE_LIMIT_UPLOAD_MAX`, counted per user |
 
 Then: `pdfProcessor.validatePDF` — on failure the file is deleted and the request fails with `400`. Then `extractFieldsFromPDF` — best-effort, a failure is logged and the upload still succeeds with `fields: []`.
 
