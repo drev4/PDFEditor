@@ -69,6 +69,10 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@prisma/client'
         update-types: ['version-update:semver-major']
+      # The backend is on 7. The frontend cannot be: `vue-tsc` loads
+      # `typescript/lib/tsc`, which 7 no longer exports.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
     # Majors arrive as their own pull request rather than inside a group: the
     # two that mattered here (`bcrypt`, and the `pdfjs-dist` one still filed)
     # each needed their own reasoning and their own test.

@@ -42,7 +42,7 @@ jobs:
       - name: Type check and build both workspaces
         run: |
           npm run build --workspace=frontend
-          npx tsc --noEmit --project backend/tsconfig.json
+          npm exec --workspace=backend -- tsc --noEmit
 
       - name: Run frontend tests with coverage
         run: npm run test:coverage:frontend
