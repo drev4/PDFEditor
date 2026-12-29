@@ -4,6 +4,7 @@ import { AppError } from '../../middleware/errorHandler.js'
 import { callerOrganizationId, type ApiKeyRequest } from '../../middleware/apiKeyAuth.js'
 import { exportResponsesToCSV, hasAColumn } from '../../services/csv-exporter.js'
 import { asyncHandler } from '../../middleware/asyncHandler.js'
+import { pagination } from '../pagination.js'
 
 /**
  * The published read-only API (features/0019).
@@ -30,20 +31,6 @@ import { asyncHandler } from '../../middleware/asyncHandler.js'
  * far better place to enumerate ids from than a browser.
  */
 export const v1FormsRouter = Router()
-
-/** Pagination that a caller cannot use to ask for the whole table at once. */
-const DEFAULT_LIMIT = 20
-const MAX_LIMIT = 100
-
-function pagination(req: ApiKeyRequest): { limit: number; offset: number } {
-  const requested = Number.parseInt(String(req.query.limit ?? ''), 10)
-  const offset = Number.parseInt(String(req.query.offset ?? ''), 10)
-
-  return {
-    limit: Number.isInteger(requested) && requested > 0 ? Math.min(requested, MAX_LIMIT) : DEFAULT_LIMIT,
-    offset: Number.isInteger(offset) && offset > 0 ? offset : 0
-  }
-}
 
 /** The published shape of a form. Anything not listed here is not published. */
 function publicForm(form: {
