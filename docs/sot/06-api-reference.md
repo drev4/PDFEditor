@@ -339,7 +339,7 @@ Limits, windows and the `trust proxy` hop count are configuration — [08-operat
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| POST | `/upload` | Bearer + membership | Multipart, field name `pdf`. Multer: 10 MB limit, `application/pdf` mimetype filter, stored to `uploads/pdfs/<nanoid(12)>-<timestamp>.pdf`. **`404`** when the caller is in no organization — an upload has to land in one ([`features/0039`](../../features/0039-uploads-belong-to-an-organization.md)) |
+| POST | `/upload` | Bearer + membership | Multipart, field name `pdf`. Multer: 10 MB limit, `application/pdf` mimetype filter; a document whose compressed objects expand past 8 MB while being parsed is a `400`, stored to `uploads/pdfs/<nanoid(12)>-<timestamp>.pdf`. **`404`** when the caller is in no organization — an upload has to land in one ([`features/0039`](../../features/0039-uploads-belong-to-an-organization.md)) |
 
 Then: `pdfProcessor.validatePDF` — on failure the file is deleted and the request fails with `400`. Then `extractFieldsFromPDF` — best-effort, a failure is logged and the upload still succeeds with `fields: []`.
 

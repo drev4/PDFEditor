@@ -3,6 +3,28 @@ import { PDFDocument } from 'pdf-lib'
 import { pdfProcessor } from '../src/services/pdf-processor.js'
 import fs from 'fs'
 import path from 'path'
+import zlib from 'zlib'
+
+/** A valid one-page PDF whose catalog sits in object streams padded to `padding` bytes each. */
+function paddedPdf(padding: number, streams = 1): Buffer {
+  const body = zlib.deflateSync(Buffer.concat([
+    Buffer.from('1 0 << /Type /Catalog /Pages 2 0 R >>'),
+    Buffer.alloc(padding, ' ')
+  ]))
+  const parts = [Buffer.from(
+    '%PDF-1.5\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n' +
+    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >>\nendobj\n'
+  )]
+  for (let i = 0; i < streams; i++) {
+    parts.push(
+      Buffer.from(`${4 + i} 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length ${body.length} >>\nstream\n`),
+      body,
+      Buffer.from('\nendstream\nendobj\n')
+    )
+  }
+  parts.push(Buffer.from(`trailer\n<< /Root 1 0 R /Size ${4 + streams} >>\n%%EOF`))
+  return Buffer.concat(parts)
+}
 
 describe('PDFProcessor', () => {
   const fixturesDir = path.join(process.cwd(), 'test-fixtures')
@@ -18,6 +40,19 @@ describe('PDFProcessor', () => {
       const buffer = Buffer.from('not a valid pdf')
       const result = await pdfProcessor.validatePDF(buffer)
       expect(result).toBe(false)
+    })
+
+    it('accepts compressed objects of an ordinary size', async () => {
+      expect(await pdfProcessor.validatePDF(paddedPdf(1024 * 1024))).toBe(true)
+    })
+
+    it.each([
+      ['one stream', 64 * 1024 * 1024, 1],
+      ['many streams that add up', 1024 * 1024, 20]
+    ])('rejects a small file that expands past the limit through %s', async (_name, padding, streams) => {
+      const pdf = paddedPdf(padding, streams)
+      expect(pdf.length).toBeLessThan(100 * 1024)
+      expect(await pdfProcessor.validatePDF(pdf)).toBe(false)
     })
 
     it('should reject an empty buffer', async () => {
