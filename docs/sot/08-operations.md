@@ -372,7 +372,7 @@ The SaaS schema changes in [10-saas-roadmap.md](./10-saas-roadmap.md) — `Organ
 
 `.github/workflows/test.yml`, on push and PR to `main` and `develop`. Every job takes its Node version from **`.nvmrc`** via `node-version-file` — the version is written in exactly one place. A superseded run is cancelled (`concurrency` with `cancel-in-progress`).
 
-- **`unit-tests`** — `npm ci`, `npm run check:node`, then **type check and build both workspaces** (`npm run build --workspace=frontend`, which runs `vue-tsc`, and `tsc --noEmit --project backend/tsconfig.json`), then the frontend and backend suites with coverage, uploaded to Codecov (`fail_ci_if_error: false`) and archived.
+- **`unit-tests`** — `npm ci`, `npm run check:node`, then **type check and build both workspaces** (`npm run build --workspace=frontend`, which runs `vue-tsc`, and `tsc --noEmit` run with the backend's own TypeScript), then the frontend and backend suites with coverage, uploaded to Codecov (`fail_ci_if_error: false`) and archived.
 - **`integration-tests`** — a `postgres:16` service, `npm ci`, **`prisma generate`**, `npm run test:integration --workspace=backend`, which applies the migrations itself. See [09-quality-and-testing.md](./09-quality-and-testing.md#backend-database-backed-tests).
 - **`e2e-tests`** — a `postgres:16` service, `npm ci`, **`prisma generate`**, cached Chromium, `prisma migrate deploy`, `npm run test:e2e`, Playwright report archived.
 

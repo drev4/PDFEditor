@@ -1,6 +1,6 @@
 import { Router, Response } from 'express'
 import bcrypt from 'bcrypt'
-import jwt from 'jsonwebtoken'
+import jwt, { type SignOptions } from 'jsonwebtoken'
 import { z } from 'zod'
 import { prisma } from '../services/db.js'
 import { AppError } from '../middleware/errorHandler.js'
@@ -567,9 +567,8 @@ organizationsRouter.post('/invitations/accept', invitationRateLimit, asyncHandle
 
   res.status(201).json({
     user: created,
-    // @ts-expect-error - Type definition issue with jsonwebtoken expiresIn
     token: jwt.sign({ userId: created.id }, process.env.JWT_SECRET!, {
-      expiresIn: process.env.JWT_ACCESS_TTL || '15m'
+      expiresIn: (process.env.JWT_ACCESS_TTL || '15m') as SignOptions['expiresIn']
     }),
     organizationId: invitation.organizationId
   })
