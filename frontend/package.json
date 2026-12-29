@@ -13,8 +13,8 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@fontsource/instrument-sans": "^5.3.1",
-    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/instrument-sans": "^6.0.0",
+    "@fontsource/jetbrains-mono": "^6.0.0",
     "@sentry/vue": "^11.29.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "~6.5.438",
