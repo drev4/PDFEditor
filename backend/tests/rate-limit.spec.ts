@@ -5,6 +5,8 @@ import { prisma } from '../src/services/db'
 import { resetRateLimitStores } from '../src/middleware/rateLimit'
 import { mockReset, type DeepMockProxy } from 'vitest-mock-extended'
 import { PrismaClient } from '@prisma/client'
+import bcrypt from 'bcrypt'
+import jwt from 'jsonwebtoken'
 
 vi.mock('../src/services/db', async () => {
   const { mockDeep } = await import('vitest-mock-extended')
@@ -19,7 +21,9 @@ const prismaMock = prisma as unknown as DeepMockProxy<PrismaClient>
 const TEST_LIMITS = {
   RATE_LIMIT_LOGIN_MAX: '2',
   RATE_LIMIT_REGISTER_MAX: '2',
-  RATE_LIMIT_RESPONSES_MAX: '2'
+  RATE_LIMIT_RESPONSES_MAX: '2',
+  RATE_LIMIT_UPLOAD_MAX: '2',
+  RATE_LIMIT_ACCOUNT_DELETE_MAX: '2'
 } as const
 
 describe('Rate limiting', () => {
@@ -156,6 +160,27 @@ describe('Rate limiting', () => {
       expect(responses[0]!.status).toBe(404)
       expect(responses[1]!.status).toBe(404)
       expectRateLimited(responses[2]!)
+    })
+  })
+
+  describe('authenticated routes counted per user', () => {
+    const bearer = (userId: string) => `Bearer ${jwt.sign({ userId }, process.env.JWT_SECRET!)}`
+
+    it.each([
+      ['POST /api/upload', 400, (userId: string) =>
+        request(app).post('/api/upload').set('Authorization', bearer(userId))],
+      ['DELETE /api/account', 401, (userId: string) =>
+        request(app).delete('/api/account').set('Authorization', bearer(userId)).send({ password: 'wrong' })]
+    ])('limits %s without spending a colleague\'s budget', async (_route, status, send) => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'u', passwordHash: await bcrypt.hash('right', 4)
+      } as any)
+
+      const responses = await hit(3, () => send('user-1'))
+
+      expect(responses.slice(0, 2).map(r => r.status)).toEqual([status, status])
+      expectRateLimited(responses[2]!)
+      expect((await send('user-2')).status).toBe(status)
     })
   })
 

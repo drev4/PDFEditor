@@ -36,8 +36,19 @@ DecodeStream.prototype.ensureBuffer = function (requested) {
   return buffer
 }
 
-/** The only way this service opens a document. */
-async function loadPdf(pdfBuffer: Buffer): Promise<PDFDocument> {
+let previous: Promise<unknown> = Promise.resolve()
+
+/**
+ * The only way this service opens a document, and one at a time: parsing holds
+ * the thread anyway, and in parallel their memory would add up.
+ */
+function loadPdf(pdfBuffer: Buffer): Promise<PDFDocument> {
+  const loading = previous.then(() => parsePdf(pdfBuffer))
+  previous = loading.catch(() => undefined)
+  return loading
+}
+
+async function parsePdf(pdfBuffer: Buffer): Promise<PDFDocument> {
   const budget = { left: MAX_DECODED_BYTES }
   const document = await decodeBudget.run(budget, () =>
     PDFDocument.load(pdfBuffer, { ignoreEncryption: true })

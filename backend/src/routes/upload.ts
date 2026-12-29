@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { upload, newPdfKey } from '../middleware/upload.js'
 import { authenticate, AuthRequest } from '../middleware/auth.js'
+import { uploadRateLimit } from '../middleware/rateLimit.js'
 import { requireOrganizationId } from '../middleware/membership.js'
 import { prisma } from '../services/db.js'
 import { AppError } from '../middleware/errorHandler.js'
@@ -19,7 +20,7 @@ export const uploadRouter = Router()
 // the old code wrote the file, read it back, and deleted it again when it was
 // not a PDF, so every corrupt or hostile upload became a file that had to be
 // cleaned up. Nothing is stored here until the bytes are known to be a PDF.
-uploadRouter.post('/', authenticate, upload.single('pdf'), asyncHandler(async (req: AuthRequest, res, next) => {
+uploadRouter.post('/', authenticate, uploadRateLimit, upload.single('pdf'), asyncHandler(async (req: AuthRequest, res, next) => {
   if (!req.file) {
     throw new AppError(400, 'No file uploaded')
   }

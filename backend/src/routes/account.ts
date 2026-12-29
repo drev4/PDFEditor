@@ -4,6 +4,7 @@ import bcrypt from 'bcrypt'
 import { prisma } from '../services/db.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { authenticate, AuthRequest } from '../middleware/auth.js'
+import { accountDeleteRateLimit } from '../middleware/rateLimit.js'
 import { asyncHandler } from '../middleware/asyncHandler.js'
 import { clearRefreshCookie } from '../services/session-cookie.js'
 import { cancelSubscriptionsForOrganizations } from '../services/stripe.js'
@@ -63,7 +64,7 @@ const deleteAccountSchema = z.object({
  * product tells the customer it has. That is a claim rather than a gap, which is
  * worse. The scheduler that would make D-021 real is filed in `docs/BACKLOG.md`.
  */
-accountRouter.delete('/', authenticate, asyncHandler(async (req: AuthRequest, res, next) => {
+accountRouter.delete('/', authenticate, accountDeleteRateLimit, asyncHandler(async (req: AuthRequest, res, next) => {
   const validation = deleteAccountSchema.safeParse(req.body)
   if (!validation.success) {
     throw new AppError(400, 'A password is required to delete an account')

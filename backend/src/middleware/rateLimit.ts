@@ -47,13 +47,14 @@ function rateLimitClient(): Promise<Redis> {
 }
 
 /**
- * The five limiters this application has, by name.
+ * The limiters this application has, by name.
  *
  * Named rather than anonymous because the name is what the store keys on: each
  * limiter counts separately, so a burst of form submissions cannot consume
  * somebody's login budget (features/0018).
  */
-export type LimiterName = 'login' | 'register' | 'refresh' | 'invitation' | 'responses' | 'api' | 'export'
+export type LimiterName =
+  | 'login' | 'register' | 'refresh' | 'invitation' | 'responses' | 'api' | 'export' | 'upload' | 'accountDelete'
 
 interface LimiterConfig {
   /** Environment variable holding the window length, in milliseconds. */
@@ -75,6 +76,14 @@ interface LimiterConfig {
    * is right for a browser and wrong for a machine — see `api` below.
    */
   keyBy?: (req: Request) => string
+  /** Let requests through when the store is down. Off: see `passOnStoreError` below. */
+  passOnStoreError?: boolean
+}
+
+/** For routes behind `authenticate`, which sets `userId` before the limiter runs. */
+function byUser(req: Request): string {
+  const userId = (req as AuthRequest).userId
+  return userId ? `user:${userId}` : `ip:${ipKeyGenerator(req.ip ?? '')}`
 }
 
 const LIMITERS: Record<LimiterName, LimiterConfig> = {
@@ -181,11 +190,34 @@ const LIMITERS: Record<LimiterName, LimiterConfig> = {
     windowDefault: 1 * HOUR,
     limitEnv: 'RATE_LIMIT_EXPORT_MAX',
     limitDefault: 5,
-    keyBy: (req: Request) => {
-      const userId = (req as AuthRequest).userId
-      return userId ? `user:${userId}` : `ip:${ipKeyGenerator(req.ip ?? '')}`
-    },
+    keyBy: byUser,
     message: 'Too many export requests. An export covers everything at once, so please wait before asking for another.'
+  },
+
+  /**
+   * `POST /api/upload` - parses the document inside the API process. Generous
+   * because every save of an edited document is an upload.
+   */
+  upload: {
+    windowEnv: 'RATE_LIMIT_UPLOAD_WINDOW_MS',
+    windowDefault: 15 * MINUTE,
+    limitEnv: 'RATE_LIMIT_UPLOAD_MAX',
+    limitDefault: 60,
+    keyBy: byUser,
+    // A Redis outage must not stop customers saving their documents, and memory
+    // stays bounded without the count: documents are parsed one at a time.
+    passOnStoreError: true,
+    message: 'Too many uploads. Please wait a few minutes and try again.'
+  },
+
+  /** `DELETE /api/account` - guessing the password with a stolen access token. */
+  accountDelete: {
+    windowEnv: 'RATE_LIMIT_ACCOUNT_DELETE_WINDOW_MS',
+    windowDefault: 15 * MINUTE,
+    limitEnv: 'RATE_LIMIT_ACCOUNT_DELETE_MAX',
+    limitDefault: 10,
+    keyBy: byUser,
+    message: 'Too many attempts to delete this account. Please wait a few minutes and try again.'
   },
 
   /** `POST /api/responses` - garbage submissions into a published form. */
@@ -300,7 +332,7 @@ function createLimiter(name: LimiterName): RequestHandler {
     // returns the process to per-instance limits rather than to none.
     // docs/sot/07-security-and-privacy.md carries the argument, to the same
     // standard as the webhook's missing limiter.
-    passOnStoreError: false,
+    passOnStoreError: config.passOnStoreError ?? false,
 
     // The library warns when a limiter is constructed inside a request handler,
     // because the usual way to do that is by accident - a new limiter per
@@ -333,6 +365,8 @@ export const invitationRateLimit = buildRateLimiter('invitation')
 export const responseRateLimit = buildRateLimiter('responses')
 export const apiRateLimit = buildRateLimiter('api')
 export const exportRateLimit = buildRateLimiter('export')
+export const uploadRateLimit = buildRateLimiter('upload')
+export const accountDeleteRateLimit = buildRateLimiter('accountDelete')
 
 /**
  * Clears every limiter's hit counts. For tests only — the suites share one

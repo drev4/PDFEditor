@@ -77,6 +77,14 @@ describe('the rate limiter when Redis is configured but absent', { timeout: 60_0
     expect(elapsed).toBeLessThan(10_000)
   })
 
+  it('lets uploads through, because saving a document is an upload', async () => {
+    process.env.REDIS_URL = 'redis://127.0.0.1:1'
+
+    const response = await request(probe(buildRateLimiter('upload'))).post('/probe')
+
+    expect(response.status).toBe(200)
+  })
+
   it('does not let a request through just because the store failed', async () => {
     process.env.REDIS_URL = 'redis://127.0.0.1:1'
 
