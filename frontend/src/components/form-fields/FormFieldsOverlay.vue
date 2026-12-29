@@ -21,7 +21,8 @@
     :style="overlayStyle"
     @click="handleOverlayClick"
     @mousemove="handleMouseMove"
-    @mousedown="startMarquee"
+    @pointerdown="startMarquee"
+    @mousedown.self="keepFocusWhileSelecting"
   >
     <!-- Existing Fields -->
     <FormFieldItem
@@ -90,6 +91,7 @@ import { useFormFieldsStore, cloneFields, type FieldType } from '@/stores/formFi
 import { useEditorStore } from '@/stores/editor.store'
 import { BASE_SCALE, unrotateFieldPoint, unrotatedPageSize, rotateFieldRect } from '@/utils/pdfCoordinates'
 import { bandBetween, idsWithinBand, type Band } from '@/utils/fieldGeometry'
+import { trackPointer } from '@/utils/trackPointer'
 import { useDocumentStore } from '@/stores/document.store'
 import { useFormManagement } from '@/composables/useFormManagement'
 import { useToast } from 'primevue/usetoast'
@@ -220,21 +222,26 @@ const drawnRects = () =>
     return { id: field.id, x: rect.x, y: rect.y, width: rect.width, height: rect.height }
   })
 
-const startMarquee = (e: MouseEvent) => {
-  // Only in select mode, only the primary button, and never over a field — the
-  // field's own `mousedown` stops the event before it reaches here, which is
-  // what keeps dragging a field working while the mode is on.
-  if (!formFieldsStore.isSelectMode || e.button !== 0 || !overlayRef.value) return
+/** What dragging a band must not do is select the text of the page under it. */
+const keepFocusWhileSelecting = (e: MouseEvent) => {
+  if (formFieldsStore.isSelectMode) e.preventDefault()
+}
 
-  e.preventDefault()
+const stopTracking = ref<(() => void) | null>(null)
+
+const startMarquee = (e: PointerEvent) => {
+  // Only in select mode, only the primary button, and never over a field — the
+  // field's own `pointerdown` stops the event before it reaches here, which is
+  // what keeps dragging a field working while the mode is on.
+  if (!formFieldsStore.isSelectMode || e.button !== 0 || !overlayRef.value || marquee.value) return
+
   marqueeStart.value = overlayPoint(e)
   marquee.value = bandBetween(marqueeStart.value, marqueeStart.value)
 
-  // Bound on the window rather than the overlay: a band dragged past the edge of
+  // Followed beyond the overlay: a band dragged past the edge of
   // the page must keep tracking, and it must end even if the button comes up
   // somewhere else entirely — otherwise the band is left painted on screen.
-  window.addEventListener('mousemove', onMarqueeMove)
-  window.addEventListener('mouseup', endMarquee, { once: true })
+  stopTracking.value = trackPointer(e, onMarqueeMove, endMarquee)
 }
 
 const onMarqueeMove = (e: MouseEvent) => {
@@ -243,8 +250,6 @@ const onMarqueeMove = (e: MouseEvent) => {
 }
 
 const endMarquee = () => {
-  window.removeEventListener('mousemove', onMarqueeMove)
-
   const band = marquee.value
   marquee.value = null
   marqueeStart.value = null
@@ -257,9 +262,7 @@ const endMarquee = () => {
   formFieldsStore.selectFields(idsWithinBand(band, drawnRects()))
 }
 
-onBeforeUnmount(() => {
-  window.removeEventListener('mousemove', onMarqueeMove)
-})
+onBeforeUnmount(() => stopTracking.value?.())
 
 const handleMouseMove = (e: MouseEvent) => {
   if (!formFieldsStore.isAddingField || !overlayRef.value) {
@@ -282,7 +285,7 @@ const handleMouseMove = (e: MouseEvent) => {
 const handleOverlayClick = async (e: MouseEvent) => {
   if (!formFieldsStore.isAddingField || !formFieldsStore.fieldTypeToAdd || !overlayRef.value) {
     // In select mode the marquee has already decided what is selected, and a
-    // mouseup produces a click: clearing here would undo every band the moment
+    // release produces a click: clearing here would undo every band the moment
     // the button came back up (features/0050). A band that caught nothing has
     // cleared the selection itself.
     if (formFieldsStore.isSelectMode) return
@@ -403,6 +406,7 @@ const handleOverlayClick = async (e: MouseEvent) => {
 */
 .form-fields-overlay.select-mode {
   pointer-events: auto;
+  touch-action: none;
   cursor: crosshair;
 }
 

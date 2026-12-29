@@ -107,14 +107,15 @@
                     :style="{
                       transform: `scaleX(${flipHorizontal ? -1 : 1}) scaleY(${flipVertical ? -1 : 1})`
                     }"
-                    @mousedown="startDrag"
+                    @mousedown.prevent
+                    @pointerdown="startDrag"
                   />
 
                   <!-- Resize Handles -->
-                  <div class="resize-handle nw" @mousedown.stop="startResize($event, 'nw')"></div>
-                  <div class="resize-handle ne" @mousedown.stop="startResize($event, 'ne')"></div>
-                  <div class="resize-handle sw" @mousedown.stop="startResize($event, 'sw')"></div>
-                  <div class="resize-handle se" @mousedown.stop="startResize($event, 'se')"></div>
+                  <div class="resize-handle nw" @mousedown.stop.prevent @pointerdown.stop="startResize($event, 'nw')"></div>
+                  <div class="resize-handle ne" @mousedown.stop.prevent @pointerdown.stop="startResize($event, 'ne')"></div>
+                  <div class="resize-handle sw" @mousedown.stop.prevent @pointerdown.stop="startResize($event, 'sw')"></div>
+                  <div class="resize-handle se" @mousedown.stop.prevent @pointerdown.stop="startResize($event, 'se')"></div>
                 </div>
 
                 <!-- Text Preview Overlay (inside pdf-canvas-wrapper for correct coordinates) -->
@@ -125,7 +126,8 @@
                     left: `${editorStore.textPreview.x}px`,
                     top: `${editorStore.textPreview.y}px`
                   }"
-                  @mousedown="startTextDrag"
+                  @mousedown.prevent
+                  @pointerdown="startTextDrag"
                 >
                   <input
                     ref="textPreviewInput"
@@ -134,6 +136,7 @@
                     :value="editorStore.textPreview.text"
                     @input="handleTextInput"
                     @mousedown.stop
+                    @pointerdown.stop
                     @click.stop
                     placeholder="Type here..."
                     :style="{
@@ -681,6 +684,7 @@ canvas {
 }
 
 .image-preview-container {
+  touch-action: none;
   position: absolute;
   border: 2px dashed #3554d1;
   z-index: 10;
@@ -746,6 +750,7 @@ canvas {
 }
 
 .text-preview-container {
+  touch-action: none;
   position: absolute;
   padding: 8px 12px;
   background: rgba(255, 255, 255, 0.2);

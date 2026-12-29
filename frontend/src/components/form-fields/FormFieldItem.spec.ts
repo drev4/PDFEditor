@@ -43,9 +43,9 @@ describe('FormFieldItem', () => {
   })
 
   const drag = async (wrapper: ReturnType<typeof mountItem>) => {
-    await wrapper.trigger('mousedown', { clientX: 100, clientY: 100 })
-    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 140, clientY: 120 }))
-    document.dispatchEvent(new MouseEvent('mouseup'))
+    await wrapper.trigger('pointerdown', { clientX: 100, clientY: 100 })
+    document.dispatchEvent(new PointerEvent('pointermove', { clientX: 140, clientY: 120 }))
+    document.dispatchEvent(new PointerEvent('pointerup'))
   }
 
   // Moving a field used to write straight to the server on mouseup, while text
@@ -104,9 +104,9 @@ describe('FormFieldItem', () => {
       dx: number,
       dy: number
     ) => {
-      await wrapper.trigger('mousedown', { clientX: 100, clientY: 100 })
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 100 + dx, clientY: 100 + dy }))
-      document.dispatchEvent(new MouseEvent('mouseup'))
+      await wrapper.trigger('pointerdown', { clientX: 100, clientY: 100 })
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 100 + dx, clientY: 100 + dy }))
+      document.dispatchEvent(new PointerEvent('pointerup'))
     }
 
     const moved = () => store.fields.find(f => f.id === 'field-1')!.position
@@ -147,9 +147,9 @@ describe('FormFieldItem', () => {
       const handle = wrapper.find('.resize-handle.e')
       expect(handle.exists()).toBe(true)
 
-      await handle.trigger('mousedown', { clientX: 100, clientY: 100 })
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 140, clientY: 100 }))
-      document.dispatchEvent(new MouseEvent('mouseup'))
+      await handle.trigger('pointerdown', { clientX: 100, clientY: 100 })
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 140, clientY: 100 }))
+      document.dispatchEvent(new PointerEvent('pointerup'))
 
       // 40 screen pixels at twice the scale is 20 stored ones.
       expect(moved().width).toBe(220)
@@ -159,10 +159,10 @@ describe('FormFieldItem', () => {
       store.selectField('field-1')
       const wrapper = mountItem({ scaleFactor: 2 })
 
-      await wrapper.find('.resize-handle.e').trigger('mousedown', { clientX: 100, clientY: 100 })
+      await wrapper.find('.resize-handle.e').trigger('pointerdown', { clientX: 100, clientY: 100 })
       // Far enough left to take the width well below the 30-pixel minimum.
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: -900, clientY: 100 }))
-      document.dispatchEvent(new MouseEvent('mouseup'))
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: -900, clientY: 100 }))
+      document.dispatchEvent(new PointerEvent('pointerup'))
 
       expect(moved().width).toBe(30)
     })
@@ -181,9 +181,9 @@ describe('FormFieldItem', () => {
       wrapper: ReturnType<typeof mountItem>,
       to: { x: number; y: number }
     ) => {
-      await wrapper.trigger('mousedown', { clientX: 100, clientY: 100 })
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: to.x, clientY: to.y }))
-      document.dispatchEvent(new MouseEvent('mouseup'))
+      await wrapper.trigger('pointerdown', { clientX: 100, clientY: 100 })
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: to.x, clientY: to.y }))
+      document.dispatchEvent(new PointerEvent('pointerup'))
     }
 
     it('drops the field on the grid when the magnet is on', async () => {
@@ -267,9 +267,9 @@ describe('FormFieldItem', () => {
       store.selectField('field-1')
       const wrapper = mountItem({ field: store.fields[1] })
 
-      await wrapper.trigger('mousedown', { clientX: 100, clientY: 100, shiftKey: true })
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 200, clientY: 200 }))
-      document.dispatchEvent(new MouseEvent('mouseup'))
+      await wrapper.trigger('pointerdown', { clientX: 100, clientY: 100, shiftKey: true })
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 200, clientY: 200 }))
+      document.dispatchEvent(new PointerEvent('pointerup'))
 
       expect(store.selectedFieldIds).toEqual(['field-1', 'field-2'])
       expect(store.fields[1]?.position.x).toBe(100)
@@ -279,8 +279,8 @@ describe('FormFieldItem', () => {
       store.selectFields(['field-1', 'field-2'])
       const wrapper = mountItem({ field: store.fields[1] })
 
-      await wrapper.trigger('mousedown', { clientX: 100, clientY: 100, ctrlKey: true })
-      document.dispatchEvent(new MouseEvent('mouseup'))
+      await wrapper.trigger('pointerdown', { clientX: 100, clientY: 100, ctrlKey: true })
+      document.dispatchEvent(new PointerEvent('pointerup'))
 
       expect(store.selectedFieldIds).toEqual(['field-1'])
     })
@@ -289,8 +289,8 @@ describe('FormFieldItem', () => {
       store.selectFields(['field-1', 'field-2'])
       const wrapper = mountItem({ field: store.fields[1] })
 
-      await wrapper.trigger('mousedown', { clientX: 100, clientY: 100 })
-      document.dispatchEvent(new MouseEvent('mouseup'))
+      await wrapper.trigger('pointerdown', { clientX: 100, clientY: 100 })
+      document.dispatchEvent(new PointerEvent('pointerup'))
 
       expect(store.selectedFieldIds).toEqual(['field-2'])
     })
@@ -304,11 +304,11 @@ describe('FormFieldItem', () => {
       const editorStore = useEditorStore()
       const wrapper = mountItem()
 
-      await wrapper.trigger('mousedown', { clientX: 100, clientY: 100 })
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 110, clientY: 105 }))
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 130, clientY: 115 }))
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 140, clientY: 120 }))
-      document.dispatchEvent(new MouseEvent('mouseup'))
+      await wrapper.trigger('pointerdown', { clientX: 100, clientY: 100 })
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 110, clientY: 105 }))
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 130, clientY: 115 }))
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 140, clientY: 120 }))
+      document.dispatchEvent(new PointerEvent('pointerup'))
 
       expect(editorStore.undoDepth).toBe(1)
       expect(editorStore.nextUndoLabel).toBe('Field moved')
@@ -324,8 +324,8 @@ describe('FormFieldItem', () => {
       const editorStore = useEditorStore()
       const wrapper = mountItem()
 
-      await wrapper.trigger('mousedown', { clientX: 100, clientY: 100 })
-      document.dispatchEvent(new MouseEvent('mouseup'))
+      await wrapper.trigger('pointerdown', { clientX: 100, clientY: 100 })
+      document.dispatchEvent(new PointerEvent('pointerup'))
 
       expect(editorStore.undoDepth).toBe(0)
       expect(store.hasUnsavedChanges).toBe(false)
@@ -358,10 +358,10 @@ describe('FormFieldItem', () => {
       const wrapper = mountItem()
       await wrapper.vm.$nextTick()
 
-      await wrapper.find('.resize-handle.se').trigger('mousedown', { clientX: 300, clientY: 80 })
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 340, clientY: 100 }))
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 360, clientY: 110 }))
-      document.dispatchEvent(new MouseEvent('mouseup'))
+      await wrapper.find('.resize-handle.se').trigger('pointerdown', { clientX: 300, clientY: 80 })
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 340, clientY: 100 }))
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 360, clientY: 110 }))
+      document.dispatchEvent(new PointerEvent('pointerup'))
 
       expect(editorStore.undoDepth).toBe(1)
       expect(editorStore.nextUndoLabel).toBe('Field resized')
@@ -371,6 +371,24 @@ describe('FormFieldItem', () => {
       const restored = store.fields.find(f => f.id === 'field-1')
       expect(restored?.position.width).toBe(200)
       expect(restored?.position.height).toBe(30)
+    })
+  })
+
+  // With a finger the same movement scrolls the page, so a field has to be
+  // selected before it can be dragged. The gesture itself is in the E2E suite.
+  describe('by touch', () => {
+    const touch = { pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 100 }
+
+    it('selects an unselected field on the tap, not on the press', async () => {
+      const wrapper = mountItem()
+      const store = useFormFieldsStore()
+      store.clearSelection()
+
+      await wrapper.trigger('pointerdown', touch)
+      expect(store.selectedFieldIds).toEqual([])
+
+      await wrapper.trigger('click')
+      expect(store.selectedFieldIds).toHaveLength(1)
     })
   })
 })

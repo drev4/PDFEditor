@@ -1,6 +1,7 @@
 import { ref, type Ref } from 'vue'
 import { useDrawingStore } from '@/stores/drawing.store'
 import { snapToStep } from '@/utils/fieldGeometry'
+import { trackPointer } from '@/utils/trackPointer'
 import type { Position, Size } from '@/types/common'
 
 export interface DragState {
@@ -67,7 +68,11 @@ export function useDragAndDrop(callbacks: DragCallbacks): DragState & {
 
   const toElement = (delta: number): number => delta / (callbacks.getDisplayScale?.() || 1)
 
+  let stopTracking = () => {}
+
   const startDrag = (event: MouseEvent) => {
+    if (isDragging.value || isResizing.value) return
+
     isDragging.value = true
     dragStartX.value = event.clientX
     dragStartY.value = event.clientY
@@ -76,9 +81,7 @@ export function useDragAndDrop(callbacks: DragCallbacks): DragState & {
     elementStartX.value = pos.x
     elementStartY.value = pos.y
 
-    document.addEventListener('mousemove', onDrag)
-    document.addEventListener('mouseup', stopDrag)
-    event.preventDefault()
+    stopTracking = trackPointer(event, onDrag, stopDrag)
   }
 
   const onDrag = (event: MouseEvent) => {
@@ -99,12 +102,11 @@ export function useDragAndDrop(callbacks: DragCallbacks): DragState & {
 
   const stopDrag = () => {
     isDragging.value = false
-    document.removeEventListener('mousemove', onDrag)
-    document.removeEventListener('mouseup', stopDrag)
+    stopTracking()
   }
 
   const startResize = (event: MouseEvent, handle: string) => {
-    if (!callbacks.getElementSize) return
+    if (!callbacks.getElementSize || isDragging.value || isResizing.value) return
 
     isResizing.value = true
     resizeHandle.value = handle
@@ -119,9 +121,7 @@ export function useDragAndDrop(callbacks: DragCallbacks): DragState & {
     elementStartWidth.value = size.width
     elementStartHeight.value = size.height
 
-    document.addEventListener('mousemove', onResize)
-    document.addEventListener('mouseup', stopResize)
-    event.preventDefault()
+    stopTracking = trackPointer(event, onResize, stopResize)
   }
 
   const onResize = (event: MouseEvent) => {
@@ -196,8 +196,7 @@ export function useDragAndDrop(callbacks: DragCallbacks): DragState & {
   const stopResize = () => {
     isResizing.value = false
     resizeHandle.value = null
-    document.removeEventListener('mousemove', onResize)
-    document.removeEventListener('mouseup', stopResize)
+    stopTracking()
   }
 
   return {

@@ -70,10 +70,10 @@ describe('FormFieldsOverlay marquee', () => {
     from: { x: number; y: number },
     to: { x: number; y: number }
   ) => {
-    await root(wrapper).trigger('mousedown', { button: 0, clientX: from.x, clientY: from.y })
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: to.x, clientY: to.y }))
+    await root(wrapper).trigger('pointerdown', { button: 0, clientX: from.x, clientY: from.y })
+    document.dispatchEvent(new PointerEvent('pointermove', { clientX: to.x, clientY: to.y }))
     await wrapper.vm.$nextTick()
-    window.dispatchEvent(new MouseEvent('mouseup'))
+    document.dispatchEvent(new PointerEvent('pointerup'))
     await wrapper.vm.$nextTick()
   }
 
@@ -119,8 +119,8 @@ describe('FormFieldsOverlay marquee', () => {
     store.setSelectMode(true)
     await wrapper.vm.$nextTick()
 
-    await root(wrapper).trigger('mousedown', { button: 0, clientX: 100, clientY: 100 })
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 200, clientY: 260 }))
+    await root(wrapper).trigger('pointerdown', { button: 0, clientX: 100, clientY: 100 })
+    document.dispatchEvent(new PointerEvent('pointermove', { clientX: 200, clientY: 260 }))
     await wrapper.vm.$nextTick()
 
     const band = wrapper.find('[data-testid="marquee-band"]')
@@ -128,7 +128,7 @@ describe('FormFieldsOverlay marquee', () => {
     expect(band.attributes('style')).toContain('width: 100px')
     expect(band.attributes('style')).toContain('height: 160px')
 
-    window.dispatchEvent(new MouseEvent('mouseup'))
+    document.dispatchEvent(new PointerEvent('pointerup'))
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid="marquee-band"]').exists()).toBe(false)
   })
