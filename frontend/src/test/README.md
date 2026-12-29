@@ -92,7 +92,7 @@ describe('MyComponent', () => {
 import { vi } from 'vitest'
 import { createMockPDFDocument } from '@/test/mocks/pdfjs.mock'
 
-vi.mock('pdfjs-dist', () => ({
+vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => ({
   getDocument: vi.fn().mockImplementation(() => ({
     promise: Promise.resolve(createMockPDFDocument())
   })),

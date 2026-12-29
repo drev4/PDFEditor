@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import * as pdfjsLib from 'pdfjs-dist'
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
 
 export function useThumbnails() {
   const thumbnailCache = ref<Map<string, string>>(new Map())
