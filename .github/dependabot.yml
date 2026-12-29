@@ -74,7 +74,7 @@ updates:
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
     # Majors arrive as their own pull request rather than inside a group: the
-    # two that mattered here (`bcrypt`, and the `pdfjs-dist` one still filed)
+    # two that mattered here (`bcrypt` and `pdfjs-dist`)
     # each needed their own reasoning and their own test.
     labels:
       - dependencies

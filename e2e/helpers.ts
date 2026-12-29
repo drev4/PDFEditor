@@ -107,7 +107,8 @@ export interface SeededForm {
  */
 export async function createPublishedForm(
   request: APIRequestContext,
-  fieldLabel = 'Your answer'
+  fieldLabel = 'Your answer',
+  pdfFixture = 'valid.pdf'
 ): Promise<SeededForm> {
   const author = newUser('author')
 
@@ -117,7 +118,7 @@ export async function createPublishedForm(
   const headers = { Authorization: `Bearer ${token}` }
 
   // A real PDF, so the viewer has something to render.
-  const pdfPath = path.join(process.cwd(), 'backend', 'test-fixtures', 'valid.pdf')
+  const pdfPath = path.join(process.cwd(), 'backend', 'test-fixtures', pdfFixture)
   const uploaded = await request.post(`${API_URL}/upload`, {
     headers,
     multipart: {

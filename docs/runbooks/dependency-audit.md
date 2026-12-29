@@ -113,12 +113,21 @@ Everything else in range was updated the same day, `re2` 1.28 included; its `eng
 
 **npm 10 could not resolve that update** (`Cannot read properties of null (reading 'edgesOut')`). What worked was `npx npm@11 install --package-lock-only` followed by **`npx npm@11 dedupe --package-lock-only`**, then the usual `npm ci`. Without the dedupe the lockfile held two copies of Vue, which renders every `ref` in a template as an object. After any lockfile change made this way, check that `npm ls vue` prints one version.
 
+## `pdfjs-dist` 6, 2026-12-29
+
+`pdfjs-dist` moved from 5.4.624 to 6.5.438, out of the frozen 5.x line and above the advisory band. The suites mock pdf.js, so four breaks did not show in them:
+
+- **JBIG2 and fax scans came out blank.** 6 dropped the built-in decoder and fetches one through `wasmUrl`. `vite.config.ts` copies the files and an E2E test draws a scanned page.
+- **Checkboxes and radio buttons showed twice**, on the canvas and in our overlay: `ENABLE_FORMS` no longer leaves them out. `usePDFRendering.ts` hides them one by one, and an E2E test covers it.
+- **`PDFDocumentProxy.destroy()` is gone**, and its callers swallow errors. It is `loadingTask.destroy()` now, typed from the library.
+- **The default build needs `Map.getOrInsertComputed`**, missing in Chromium 141. The imports use `pdfjs-dist/legacy`.
+
 ## When Dependabot opens a pull request
 
 1. Read the diff. Do not auto-merge — see `.github/dependabot.yml` for why.
 2. Check the `dependency-audit` job. Green means nothing shipped is affected above the threshold; it does **not** mean the update is safe.
 3. If the update touches `bcrypt`, `re2` or `@prisma/client`, the suites are not enough. `bcrypt` needs `password-hash-compatibility.spec.ts` green; `bcrypt` and `re2` are native and need the in-image load check above; a major on any of them needs its own reasoning written down here.
-4. If the update touches `pdfjs-dist`, re-read the advisory band above before accepting it.
+4. If the update touches `pdfjs-dist`, re-read the advisory band above before accepting it, and open real PDFs in the viewer, a scanned one included.
 5. **If the update touches `re2`, read its `engines` in the new `package-lock.json` entry.** It sets this repository's Node floor. If it moved, update `.nvmrc` and the root `engines` in the same commit — otherwise `engine-strict=true` fails `npm ci` in every CI job while the developer's machine stays green.
 6. If the Docker build fails on a `COPY` of a `node_modules` path, it is hoisting, not the package — see above.
 

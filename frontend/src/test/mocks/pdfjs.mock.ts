@@ -38,7 +38,7 @@ export const createMockPDFDocument = (numPages = 5) => ({
     cleanup: vi.fn()
   })),
   cleanup: vi.fn(),
-  destroy: vi.fn()
+  loadingTask: { destroy: vi.fn() }
 })
 
 // Mock PDFjs GlobalWorkerOptions

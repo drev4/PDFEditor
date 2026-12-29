@@ -1,5 +1,5 @@
 import { ref, shallowRef } from 'vue'
-import * as pdfjsLib from 'pdfjs-dist'
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { useDocumentStore } from '@/stores/document.store'
 import type { PDFDocumentProxy, PDFRenderTask, PDFPage, PDFPageViewport, PDFPageTextItem } from '@/types/pdfjs'
 
@@ -18,7 +18,7 @@ export function usePDFRendering() {
     // Clean up previous document
     if (pdfDoc.value) {
       try {
-        await pdfDoc.value.destroy()
+        await pdfDoc.value.loadingTask.destroy()
       } catch (error) {
         // Ignore cleanup errors
       }
@@ -42,12 +42,8 @@ export function usePDFRendering() {
 
       const loadingTask = pdfjsLib.getDocument({
         data: bufferCopy,
-        // pdf.js compiles font programs with `Function`/`eval` when it is allowed
-        // to, which would force `script-src 'unsafe-eval'` into the CSP in
-        // `index.html` and give back most of what that policy is for. This is the
-        // supported way to turn it off; the cost is a slower path for some
-        // embedded fonts, not a rendering failure.
-        isEvalSupported: false
+        // Copied there by `vite.config.ts`.
+        wasmUrl: `${import.meta.env.BASE_URL}pdfjs-${pdfjsLib.version}/`
       })
 
       const pdf = await loadingTask.promise
@@ -87,6 +83,7 @@ export function usePDFRendering() {
       const scale = documentStore.activeDocument.scale
       const rotation = documentStore.activeDocument.rotation
 
+      const { annotationStorage } = pdfDoc.value
       const page = await pdfDoc.value.getPage(currentPage)
       const mainCanvas = canvasRef.value
 
@@ -105,13 +102,24 @@ export function usePDFRendering() {
       offscreenContext.fillStyle = '#ffffff'
       offscreenContext.fillRect(0, 0, viewport.width, viewport.height)
 
+      // The form fields are drawn by our own overlay. Left on the canvas too,
+      // each one showed twice: a box, and a dropdown's first option printed
+      // underneath the control. `ENABLE_FORMS` used to leave them all out, but
+      // pdf.js 6 paints checkboxes and radio buttons under it. What the overlay
+      // does not draw stays: push buttons, signatures, read-only text.
+      for (const field of await page.getAnnotations()) {
+        if (field.subtype !== 'Widget') continue
+        const isToggle = field.checkBox || field.radioButton
+        if (isToggle || !(field.hasOwnCanvas || field.noHTML || field.fieldType === 'Sig')) {
+          annotationStorage.setValue(field.id, { noView: true })
+        }
+      }
+
       const renderContext = {
         canvasContext: offscreenContext,
         viewport: viewport,
-        // The form fields are drawn by our own overlay. Left on the canvas too,
-        // each one showed twice: a box, and a dropdown's first option printed
-        // underneath the control.
-        annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS,
+        // What makes the `noView` set above count.
+        annotationMode: pdfjsLib.AnnotationMode.ENABLE_STORAGE,
         enableWebGL: true // Try to enable WebGL for faster rendering if available
       }
 
@@ -219,7 +227,7 @@ export function usePDFRendering() {
 
     if (pdfDoc.value) {
       try {
-        await pdfDoc.value.destroy()
+        await pdfDoc.value.loadingTask.destroy()
       } catch (error) {
         // Ignore cleanup errors
       }
