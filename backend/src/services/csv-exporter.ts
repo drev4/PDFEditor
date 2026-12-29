@@ -19,7 +19,20 @@ interface ResponseWithAnswers {
   answers: Answer[]
 }
 
-function escapeCsvValue(val: string): string {
+/**
+ * A formula character where a spreadsheet could start a cell: the beginning of
+ * the value, or after a separator, because Excel splits on `;` in locales with a
+ * decimal comma and ignores our quoting when it does. Signed numbers and phone
+ * numbers are left alone: with no letters they cannot call or reference anything.
+ */
+const FORMULA_START = /(^|[;\t\r\n])( *)(?=[=+\-@＝＋－＠])(?![+-][\d .,()-]*(?:$|[;\t\r\n]))/g
+
+function neutralizeFormulas(val: string): string {
+  return val.replace(FORMULA_START, "$1$2'")
+}
+
+function escapeCsvValue(raw: string): string {
+  const val = neutralizeFormulas(raw)
   if (val.includes('"') || val.includes(',') || val.includes('\n') || val.includes('\r')) {
     return `"${val.replace(/"/g, '""')}"`
   }
@@ -51,6 +64,6 @@ export function exportResponsesToCSV(
     return [date, name, ip, ...answers].join(',')
   })
 
-  const headerRow = headers.map(h => `"${h.replace(/"/g, '""')}"`).join(',')
+  const headerRow = headers.map(h => `"${neutralizeFormulas(h).replace(/"/g, '""')}"`).join(',')
   return '\uFEFF' + [headerRow, ...csvRows].join('\n')
 }

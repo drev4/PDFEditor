@@ -173,7 +173,7 @@ The role rules and the `404` / `403` split are in [07-security-and-privacy](./07
 | DELETE | `/forms/:id` | Bearer + ownership | **Cascades to fields and every response.** Irreversible, no soft delete, no export prompt |
 | GET | `/forms/public/:shareId` | — | `200 {form, showBranding}`. Published forms only, **live** fields only. Increments `viewCount`. **Never returns `userId`**, and carries nothing about the owner's plan except `showBranding` — see below. Answers `404` — not `402` — when the owning organization has spent the month's responses, so the form is unavailable before anyone fills it in |
 | GET | `/forms/:id/responses` | Bearer + ownership | Query `limit`, `offset`. Returns `{responses, fields, pagination: {total, limit, offset}}`. `fields` includes **archived** fields, so an answer to a removed question keeps a labelled column. Each response carries `respondentName` (string or `null`) |
-| GET | `/forms/:id/responses/export` | Bearer + ownership | CSV download, `Content-Disposition: attachment`, UTF-8 BOM, built by `csv-exporter.ts`. Fixed columns `Date Submitted`, `Declared name`, `IP Address`, then one per field. Columns include **archived** fields, under their original label |
+| GET | `/forms/:id/responses/export` | Bearer + ownership | CSV download, `Content-Disposition: attachment`, UTF-8 BOM, built by `csv-exporter.ts`. Fixed columns `Date Submitted`, `Declared name`, `IP Address`, then one per field. Columns include **archived** fields, under their original label. A cell a spreadsheet would run as a formula gets a leading `'`; signed numbers and phone numbers do not |
 
 Ownership is `verifyFormOwnership` (`middleware/formOwnership.ts`): **404, not 403**, when the form exists but belongs to another user, so the API does not confirm the existence of other people's resources.
 
@@ -383,7 +383,7 @@ Keys are minted from the internal API (below), belong to an **organization** rat
 | `GET /api/v1/forms` | `{ data: Form[], pagination }` — the calling organization's forms, newest first |
 | `GET /api/v1/forms/:id` | One form plus its live `fields`; `404` if it belongs to anybody else |
 | `GET /api/v1/forms/:id/responses` | `{ data: Response[], pagination }`, answers keyed by **field name**. Each response is `{ id, submittedAt, respondentName, answers }`; `respondentName` is the declared, unverified name or `null` — added by [`features/0054`](../../features/0054-declared-respondent-name.md), an additive change |
-| `GET /api/v1/forms/:id/responses.csv` | The same export the SPA downloads, unpaginated |
+| `GET /api/v1/forms/:id/responses.csv` | The same export the SPA downloads, unpaginated, including the `'` in front of formula-like cells. The JSON endpoint returns every answer as typed |
 
 `Form` is `{ id, title, description, status, shareId, createdAt, updatedAt }` and `Field` is `{ id, name, label, type, required, order, options?, archived }`. **Field ids are stable across saves** ([`features/0001`](../../features/0001-stable-field-ids-and-safe-bulk-save.md)), which is what makes them safe for an integration to store. `archived: true` means the question is no longer asked but its past answers remain.
 
